@@ -486,17 +486,21 @@ async function startServer() {
     await db.ready;
     await seedInitialData(db);
 
-    app.listen(PORT, () => {
-      console.log(`====================================================`);
-      console.log(`CDR Analyser Backend running on http://localhost:${PORT}`);
-      console.log(`High-Scale SQLite Database Enabled (WAL mode)`);
-      console.log(`Admin Portal: admin@police.gov.in / admin123`);
-      console.log(`Officer Portal: officer@police.gov.in / officer123`);
-      console.log(`====================================================`);
-    });
+    if (!process.env.VERCEL) {
+      app.listen(PORT, () => {
+        console.log(`====================================================`);
+        console.log(`CDR Analyser Backend running on http://localhost:${PORT}`);
+        console.log(`Database Engine: ${process.env.DATABASE_URL ? 'Neon PostgreSQL' : 'High-Scale SQLite (WAL Mode)'}`);
+        console.log(`Admin Portal: admin@police.gov.in / admin123`);
+        console.log(`Officer Portal: officer@police.gov.in / officer123`);
+        console.log(`====================================================`);
+      });
+    }
   } catch (err) {
     console.error('Fatal Server Startup Error:', err);
   }
 }
 
 startServer();
+
+export default app;

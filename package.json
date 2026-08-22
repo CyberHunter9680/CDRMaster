@@ -21,6 +21,7 @@
   "author": "Antigravity",
   "license": "ISC",
   "dependencies": {
+    "@neondatabase/serverless": "^1.1.0",
     "bcryptjs": "^3.0.3",
     "chart.js": "^4.5.1",
     "clsx": "^2.1.1",
@@ -31,6 +32,7 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^1.33.0",
     "multer": "^2.2.0",
+    "pg": "^8.23.0",
     "react": "^19.2.8",
     "react-chartjs-2": "^5.3.1",
     "react-dom": "^19.2.8",
