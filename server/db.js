@@ -326,6 +326,10 @@ class HybridDatabase {
     return await this.all('SELECT * FROM users ORDER BY "createdAt" DESC');
   }
 
+  async getUsers() {
+    return await this.getAllUsers();
+  }
+
   // ================= CASES =================
   async getAllCases() {
     await this.ready;
@@ -334,6 +338,10 @@ class HybridDatabase {
       ...r,
       files: JSON.parse(r.filesJson || '[]')
     }));
+  }
+
+  async getCases() {
+    return await this.getAllCases();
   }
 
   async getCaseById(id) {
@@ -627,6 +635,10 @@ class HybridDatabase {
       ...r,
       linkedCases: JSON.parse(r.linkedCasesJson || '[]')
     }));
+  }
+
+  async getSuspects() {
+    return await this.getAllSuspects();
   }
 
   async addSuspect(suspectData) {
