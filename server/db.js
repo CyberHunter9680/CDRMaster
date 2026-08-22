@@ -292,6 +292,16 @@ class HybridDatabase {
     return row || null;
   }
 
+  async getUserByEmail(email) {
+    return await this.findUserByEmail(email);
+  }
+
+  async getUserById(id) {
+    await this.ready;
+    const row = await this.get('SELECT * FROM users WHERE id = ?', [id]);
+    return row || null;
+  }
+
   async createUser(userData) {
     await this.ready;
     await this.run(
