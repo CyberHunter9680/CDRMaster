@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import sqlite3 from 'sqlite3';
 import pg from 'pg';
 import path from 'path';
