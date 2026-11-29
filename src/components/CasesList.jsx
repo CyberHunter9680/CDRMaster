@@ -62,22 +62,22 @@ export function CasesList({
     <div className="max-w-[1700px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 animate-fadeIn text-slate-100">
       
       {/* Top Banner */}
-      <div className="cyber-card rounded-2xl p-6 border border-police-cyan/30 shadow-xl flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-slate-900 rounded-xl p-5 border border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center space-x-3.5">
-          <div className="p-3 rounded-2xl bg-police-800 text-police-cyan border border-police-cyan/40 shadow-glow-cyan">
-            <FolderKanban className="w-8 h-8" />
+          <div className="p-2.5 rounded-xl bg-blue-600/10 text-blue-400 border border-blue-500/20">
+            <FolderKanban className="w-6 h-6 stroke-[2.2]" />
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <h1 className="text-xl font-extrabold text-white tracking-wide">
-                Police Investigation Case Files
+              <h1 className="text-lg font-bold text-white tracking-tight">
+                Investigation Cases
               </h1>
-              <span className="px-2 py-0.5 text-xs font-mono font-bold bg-police-cyan/10 text-police-cyan border border-police-cyan/30 rounded">
-                ACTIVE REPOSITORY
+              <span className="px-2 py-0.5 text-xs font-semibold bg-blue-950/70 text-blue-300 border border-blue-800/50 rounded-md">
+                Active Directory
               </span>
             </div>
-            <p className="text-xs text-slate-400 font-mono mt-0.5">
-              CALL DETAIL RECORD (CDR) GEOSPATIAL ANALYSIS WORKSPACE
+            <p className="text-xs text-slate-400 mt-0.5">
+              Call Detail Record (CDR) surveillance, tower movement tracking & suspect linkages
             </p>
           </div>
         </div>
@@ -87,13 +87,62 @@ export function CasesList({
           <div className="flex items-center space-x-2.5">
             <button
               onClick={onOpenCreateModal}
-              className="flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-extrabold bg-police-cyan text-police-950 hover:bg-cyan-300 transition-all shadow-glow-cyan"
+              className="flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-500 transition-colors shadow-sm"
             >
-              <Plus className="w-4 h-4 stroke-[3]" />
-              <span>Create Case File</span>
+              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <span>Create New Case File</span>
             </button>
           </div>
         )}
+      </div>
+
+      {/* QUICK STATUS METRICS STRIP */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="bg-slate-900/80 p-3.5 rounded-xl border border-slate-800 shadow-sm flex items-center justify-between">
+          <div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total Cases</span>
+            <div className="text-xl font-bold text-white mt-0.5">{cases.length}</div>
+          </div>
+          <div className="p-2 rounded-lg bg-blue-500/10 text-blue-400">
+            <FolderKanban className="w-4 h-4" />
+          </div>
+        </div>
+
+        <div className="bg-slate-900/80 p-3.5 rounded-xl border border-amber-900/30 shadow-sm flex items-center justify-between">
+          <div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">Under Investigation</span>
+            <div className="text-xl font-bold text-amber-300 mt-0.5">
+              {cases.filter(c => c.status === 'Under Investigation').length}
+            </div>
+          </div>
+          <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400">
+            <Clock className="w-4 h-4" />
+          </div>
+        </div>
+
+        <div className="bg-slate-900/80 p-3.5 rounded-xl border border-rose-900/30 shadow-sm flex items-center justify-between">
+          <div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-rose-300">Suspect Identified</span>
+            <div className="text-xl font-bold text-rose-400 mt-0.5">
+              {cases.filter(c => c.status === 'Suspect Identified').length}
+            </div>
+          </div>
+          <div className="p-2 rounded-lg bg-rose-500/10 text-rose-400">
+            <ShieldAlert className="w-4 h-4" />
+          </div>
+        </div>
+
+        <div className="bg-slate-900/80 p-3.5 rounded-xl border border-emerald-900/30 shadow-sm flex items-center justify-between">
+          <div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">Solved / Closed</span>
+            <div className="text-xl font-bold text-emerald-300 mt-0.5">
+              {cases.filter(c => c.status === 'Solved' || c.status === 'Closed').length}
+            </div>
+          </div>
+          <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
+            <CheckCircle className="w-4 h-4" />
+          </div>
+        </div>
       </div>
 
       {/* Search & Filters Bar */}
@@ -101,13 +150,13 @@ export function CasesList({
         
         {/* Search */}
         <div className="relative flex-1 min-w-[280px]">
-          <Search className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
+          <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by case number (e.g. CR-2026), case title, officer name..."
-            className="w-full pl-10 pr-4 py-2 text-xs rounded-xl bg-police-900 border border-police-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-police-cyan font-mono"
+            placeholder="Search by case number, case title, investigating officer..."
+            className="w-full pl-9 pr-4 py-2 text-xs rounded-lg bg-slate-900 border border-slate-800 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
           />
         </div>
 
@@ -115,17 +164,17 @@ export function CasesList({
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {[
             { id: 'ALL', label: 'All Cases' },
-            { id: 'Under Investigation', label: '⏳ Under Investigation' },
-            { id: 'Suspect Identified', label: '🚨 Suspect Identified' },
-            { id: 'Solved', label: '✅ Solved' }
+            { id: 'Under Investigation', label: 'Under Investigation' },
+            { id: 'Suspect Identified', label: 'Suspect Identified' },
+            { id: 'Solved', label: 'Solved' }
           ].map((item) => (
             <button
               key={item.id}
               onClick={() => setStatusFilter(item.id)}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-all ${
+              className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
                 statusFilter === item.id
-                  ? 'bg-police-cyan text-police-950 shadow-glow-cyan'
-                  : 'bg-police-900 text-slate-300 hover:bg-police-800 border border-police-700'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800'
               }`}
             >
               {item.label}
@@ -136,23 +185,23 @@ export function CasesList({
       </div>
 
       {/* Cases Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredCases.length === 0 ? (
-          <div className="col-span-full cyber-card rounded-2xl p-12 text-center text-slate-400 border border-police-700">
-            <FolderKanban className="w-12 h-12 text-police-700 mx-auto mb-3" />
-            <h3 className="text-base font-bold text-slate-200">No Case Files Found</h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+          <div className="col-span-full bg-slate-900 rounded-xl p-12 text-center text-slate-400 border border-slate-800">
+            <FolderKanban className="w-10 h-10 text-slate-600 mx-auto mb-3" />
+            <h3 className="text-sm font-semibold text-slate-200">No Case Files Found</h3>
+            <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
               {!isAdmin
-                ? 'Create a new police case or load demo investigation data to start analyzing CDR files.'
-                : 'No active police cases registered by investigating officers yet.'}
+                ? 'Create a new case file to start uploading and analyzing CDR records.'
+                : 'No investigation cases registered yet.'}
             </p>
             {!isAdmin && (
               <button
                 onClick={onOpenCreateModal}
-                className="mt-4 inline-flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold bg-police-cyan text-police-950 shadow-glow-cyan hover:bg-cyan-300 transition-all"
+                className="mt-4 inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-blue-600 text-white hover:bg-blue-500 transition-colors shadow-sm"
               >
-                <Plus className="w-4 h-4 stroke-[3]" />
-                <span>Create Your First Case</span>
+                <Plus className="w-4 h-4" />
+                <span>Create Case</span>
               </button>
             )}
           </div>
@@ -161,58 +210,81 @@ export function CasesList({
             const isSuspectIdentified = c.status === 'Suspect Identified';
             const isSolved = c.status === 'Solved' || c.status === 'Closed';
 
+            // Category color mapper
+            const cat = (c.category || '').toLowerCase();
+            let catColor = 'bg-blue-950/60 text-blue-300 border-blue-800/50';
+            if (cat.includes('cyber')) catColor = 'bg-purple-950/60 text-purple-300 border-purple-800/50';
+            else if (cat.includes('narcotic') || cat.includes('drug')) catColor = 'bg-amber-950/60 text-amber-300 border-amber-800/50';
+            else if (cat.includes('homicide') || cat.includes('murder')) catColor = 'bg-rose-950/60 text-rose-300 border-rose-800/50';
+            else if (cat.includes('kidnap')) catColor = 'bg-orange-950/60 text-orange-300 border-orange-800/50';
+
+            const borderStatusClass = isSuspectIdentified
+              ? 'border-l-4 border-l-rose-500'
+              : isSolved
+              ? 'border-l-4 border-l-emerald-500'
+              : 'border-l-4 border-l-amber-500';
+
             return (
               <div
                 key={c.id}
                 onClick={() => onSelectCase(c.id)}
-                className="group relative cyber-card rounded-2xl p-5 border border-police-700 hover:border-police-cyan/70 hover:shadow-glow-cyan transition-all duration-200 cursor-pointer flex flex-col justify-between"
+                className={`group relative bg-slate-900 rounded-xl p-5 border border-slate-800 ${borderStatusClass} hover:border-slate-700 hover:bg-slate-850 transition-all duration-150 cursor-pointer flex flex-col justify-between shadow-sm`}
               >
                 
                 {/* Top Row: Case No, Priority, Status */}
                 <div>
-                  <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-police-800">
+                  <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-slate-800/80">
                     <div className="flex items-center space-x-2">
-                      <span className="font-mono text-xs font-black text-police-cyan">
+                      <span className="text-xs font-bold text-blue-400">
                         {c.caseNumber}
                       </span>
-                      <span className={`px-2 py-0.5 rounded text-[9px] font-extrabold uppercase ${
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                         c.priority === 'Critical'
-                          ? 'bg-red-950 text-red-400 border border-red-500/50'
+                          ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
                           : c.priority === 'High'
-                          ? 'bg-orange-950 text-orange-400 border border-orange-500/50'
-                          : 'bg-blue-950 text-blue-400 border border-blue-500/50'
+                          ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                          : 'bg-blue-500/15 text-blue-300 border border-blue-500/30'
                       }`}>
                         {c.priority}
                       </span>
                     </div>
 
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                    <span className={`px-2.5 py-0.5 rounded text-[10px] font-semibold ${
                       isSuspectIdentified
-                        ? 'bg-red-950/90 text-red-300 border border-red-500/60 shadow-glow-danger'
+                        ? 'bg-rose-950/80 text-rose-300 border border-rose-800'
                         : isSolved
-                        ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/50'
-                        : 'bg-amber-950/80 text-amber-300 border border-amber-500/40'
+                        ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800'
+                        : 'bg-amber-950/80 text-amber-300 border border-amber-800'
                     }`}>
                       {c.status}
                     </span>
                   </div>
 
-                  {/* Case Name & Description */}
-                  <h3 className="text-sm font-extrabold text-white group-hover:text-police-cyan transition-colors line-clamp-1">
-                    {c.caseName}
-                  </h3>
+                  {/* Case Name & Category */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-bold text-white group-hover:text-blue-400 transition-colors line-clamp-1">
+                        {c.caseName}
+                      </h3>
+                      {c.category && (
+                        <span className={`text-[10px] px-2 py-0.5 rounded font-medium border flex-shrink-0 ${catColor}`}>
+                          {c.category}
+                        </span>
+                      )}
+                    </div>
 
-                  <p className="text-xs text-slate-400 mt-1 line-clamp-2 min-h-[32px]">
-                    {c.description || 'No description recorded.'}
-                  </p>
+                    <p className="text-xs text-slate-400 line-clamp-2 min-h-[32px] leading-relaxed">
+                      {c.description || 'No detailed case notes provided.'}
+                    </p>
+                  </div>
                 </div>
 
                 {/* Case Metadata */}
-                <div className="mt-4 pt-3 border-t border-police-800 space-y-2.5">
-                  <div className="grid grid-cols-2 gap-2 text-[11px] font-mono text-slate-300">
+                <div className="mt-4 pt-3 border-t border-slate-800 space-y-2.5">
+                  <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
                     <div className="flex items-center space-x-1.5 truncate">
-                      <User className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                      <span className="truncate">{c.officerName || 'Lead Officer'}</span>
+                      <User className="w-3.5 h-3.5 text-blue-400 flex-shrink-0" />
+                      <span className="truncate font-medium">{c.officerName || 'Lead Officer'}</span>
                     </div>
 
                     <div className="flex items-center space-x-1.5 truncate">
@@ -222,23 +294,30 @@ export function CasesList({
                   </div>
 
                   {/* CDR Records & Targets Count Badges */}
-                  <div className="flex items-center justify-between text-xs pt-2 border-t border-police-800/60">
-                    <div className="flex items-center space-x-3 text-[11px] font-mono">
-                      <span className="text-police-cyan font-bold">
-                        {c.totalRecords || 0} CDR Records
+                  <div className="flex items-center justify-between text-xs pt-2.5 border-t border-slate-800">
+                    <div className="flex items-center space-x-2 text-[11px]">
+                      <span className="px-2 py-0.5 rounded bg-blue-950/60 text-blue-300 border border-blue-800/50 font-semibold">
+                        {(c.totalRecords || 0).toLocaleString()} CDR Rows
                       </span>
-                      <span className="text-slate-400">
+                      <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 font-medium">
                         {c.uniqueNumbersCount || (c.numbers?.length || 0)} Targets
                       </span>
                     </div>
 
-                    <button
-                      onClick={(e) => handleDeleteCase(e, c.id, c.caseNumber)}
-                      title="Delete Case File"
-                      className="p-1 rounded-lg text-slate-500 hover:text-red-400 hover:bg-police-800 transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="flex items-center space-x-1.5">
+                      <button
+                        onClick={(e) => handleDeleteCase(e, c.id, c.caseNumber)}
+                        title="Delete Case File"
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+
+                      <div className="flex items-center space-x-1 text-[11px] text-blue-400 font-semibold group-hover:translate-x-0.5 transition-transform">
+                        <span>Open</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </div>
+                    </div>
                   </div>
                 </div>
 

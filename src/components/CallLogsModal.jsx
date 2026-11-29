@@ -114,60 +114,60 @@ export function CallLogsModal({ isOpen, onClose, caseId, records = [], targetNum
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-black/85 backdrop-blur-md animate-fadeIn text-slate-100">
-      <div className="relative w-full max-w-6xl cyber-card rounded-2xl p-5 sm:p-6 border border-police-cyan/40 shadow-2xl flex flex-col max-h-[92vh] bg-police-950">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-sm animate-fadeIn text-slate-100">
+      <div className="relative w-full max-w-6xl bg-slate-900 rounded-xl p-5 sm:p-6 border border-slate-800 shadow-2xl flex flex-col max-h-[92vh]">
         
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between pb-3.5 mb-4 border-b border-police-700/80 gap-3">
+        <div className="flex flex-wrap items-center justify-between pb-3.5 mb-4 border-b border-slate-800 gap-3">
           <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-xl bg-police-cyan/10 text-police-cyan border border-police-cyan/30 shadow-glow-cyan">
-              <FileSpreadsheet className="w-6 h-6" />
+            <div className="p-2.5 rounded-lg bg-blue-600/10 text-blue-500 border border-blue-500/20">
+              <FileSpreadsheet className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center space-x-2 flex-wrap">
-                <h2 className="text-base font-extrabold text-white tracking-wide">
-                  Detailed Call Detail Records (CDR)
+                <h2 className="text-base font-semibold text-white tracking-normal">
+                  Call Detail Records (CDR)
                 </h2>
                 {targetNumber && (
-                  <span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-police-cyan/10 text-police-cyan border border-police-cyan/40">
-                    Target: +91 {targetNumber}
+                  <span className="px-2 py-0.5 rounded text-xs font-medium bg-blue-600/10 text-blue-400 border border-blue-500/30">
+                    Line: +91 {targetNumber}
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-400 font-mono mt-0.5">
-                {totalRecords.toLocaleString()} TOTAL INDEXED ROWS • ACCELERATED HIGH-SPEED VIEW
+              <p className="text-xs text-slate-400 mt-0.5">
+                {totalRecords.toLocaleString()} total rows recorded in this file
               </p>
             </div>
           </div>
 
-          <div className="flex items-center space-x-2.5">
+          <div className="flex items-center space-x-2">
             {/* Clear CDR Records Button */}
             {totalRecords > 0 && (
               <button
                 onClick={handleClearCDR}
                 disabled={clearing}
-                className="flex items-center space-x-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-red-950/80 hover:bg-red-900 text-red-400 hover:text-red-300 border border-red-500/40 transition-all shadow-md disabled:opacity-50"
+                className="flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 transition-colors disabled:opacity-50"
                 title="Delete only CDR call data (Case file will remain safe)"
               >
-                <Trash2 className="w-3.5 h-3.5 text-red-400" />
-                <span>{clearing ? 'Clearing...' : 'Clear Call Data Records'}</span>
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{clearing ? 'Clearing...' : 'Clear Call Logs'}</span>
               </button>
             )}
 
             <button
               onClick={exportToExcel}
-              className="flex items-center space-x-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl bg-police-800 text-slate-200 hover:text-white hover:bg-police-700 border border-police-600 transition-all shadow-md"
+              className="flex items-center space-x-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-750 border border-slate-700 transition-colors"
             >
-              <Download className="w-3.5 h-3.5 text-police-cyan" />
-              <span>Export Excel</span>
+              <Download className="w-3.5 h-3.5 text-blue-400" />
+              <span>Export (.xlsx)</span>
             </button>
 
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-police-800 border border-police-700 transition-colors"
-              title="Close Modal"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-750 transition-colors"
+              title="Close"
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -186,7 +186,7 @@ export function CallLogsModal({ isOpen, onClose, caseId, records = [], targetNum
                 setPage(1);
               }}
               placeholder="Search by caller, called, cell tower, location..."
-              className="w-full pl-9 pr-8 py-2 text-xs rounded-xl bg-police-900 border border-police-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-police-cyan font-mono transition-all"
+              className="w-full pl-9 pr-8 py-2 text-xs rounded-lg bg-slate-950 border border-slate-750 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
             />
             {search && (
               <button
@@ -202,7 +202,7 @@ export function CallLogsModal({ isOpen, onClose, caseId, records = [], targetNum
           </div>
 
           {/* Type Filter Buttons */}
-          <div className="flex items-center p-1 rounded-xl bg-police-900 border border-police-700 text-xs">
+          <div className="flex items-center p-1 rounded-lg bg-slate-950 border border-slate-800 text-xs">
             {['ALL', 'INCOMING', 'OUTGOING', 'SMS'].map((type) => (
               <button
                 key={type}
@@ -210,9 +210,9 @@ export function CallLogsModal({ isOpen, onClose, caseId, records = [], targetNum
                   setFilterType(type);
                   setPage(1);
                 }}
-                className={`px-3 py-1 rounded-lg font-bold transition-all ${
+                className={`px-3 py-1 rounded-md font-medium transition-colors ${
                   filterType === type
-                    ? 'bg-police-cyan text-police-950 shadow-glow-cyan'
+                    ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-slate-300 hover:text-white'
                 }`}
               >
@@ -224,30 +224,30 @@ export function CallLogsModal({ isOpen, onClose, caseId, records = [], targetNum
         </div>
 
         {/* Call Records Table Container */}
-        <div className="flex-1 overflow-x-auto overflow-y-auto border border-police-800 rounded-xl bg-police-950/80 custom-scrollbar relative min-h-[320px]">
+        <div className="flex-1 overflow-x-auto overflow-y-auto border border-slate-800 rounded-lg bg-slate-950/60 relative min-h-[320px]">
           <table className="w-full text-left text-xs border-collapse min-w-[950px]">
-            <thead className="sticky top-0 bg-police-900 border-b border-police-700 text-[11px] font-mono uppercase text-slate-400 z-10 select-none">
+            <thead className="sticky top-0 bg-slate-900 border-b border-slate-800 text-[11px] uppercase text-slate-400 z-10 select-none">
               <tr>
-                <th className="py-3 px-3.5 w-12 text-center">#</th>
-                <th className="py-3 px-3.5 w-40">Calling (A-Party)</th>
-                <th className="py-3 px-3.5 w-40">Called (B-Party)</th>
-                <th className="py-3 px-3.5 w-32 text-center">Call Type</th>
-                <th className="py-3 px-3.5 w-48">Timestamp</th>
-                <th className="py-3 px-3.5 w-24 text-center">Duration</th>
-                <th className="py-3 px-3.5 min-w-[200px]">Tower ID & Location</th>
-                <th className="py-3 px-3.5 w-36 text-right">Coordinates</th>
+                <th className="py-2.5 px-3.5 w-12 text-center">#</th>
+                <th className="py-2.5 px-3.5 w-40">Caller (A-Party)</th>
+                <th className="py-2.5 px-3.5 w-40">Called (B-Party)</th>
+                <th className="py-2.5 px-3.5 w-32 text-center">Call Type</th>
+                <th className="py-2.5 px-3.5 w-48">Timestamp</th>
+                <th className="py-2.5 px-3.5 w-24 text-center">Duration</th>
+                <th className="py-2.5 px-3.5 min-w-[200px]">Tower ID & Location</th>
+                <th className="py-2.5 px-3.5 w-36 text-right">Coordinates</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-police-800/60 font-mono">
+            <tbody className="divide-y divide-slate-850">
               {serverRecords.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="text-center py-12 text-slate-500 font-sans text-xs">
+                  <td colSpan="8" className="text-center py-12 text-slate-500 text-xs">
                     No CDR records found.
                   </td>
                 </tr>
               ) : (
                 serverRecords.map((r, i) => (
-                  <tr key={r.id || i} className="hover:bg-police-900/60 transition-colors">
+                  <tr key={r.id || i} className="hover:bg-slate-900/60 transition-colors">
                     <td className="py-2.5 px-3.5 text-center text-slate-500 text-[11px]">
                       {(page - 1) * limit + i + 1}
                     </td>
@@ -257,26 +257,26 @@ export function CallLogsModal({ isOpen, onClose, caseId, records = [], targetNum
                     <td className="py-2.5 px-3.5 whitespace-nowrap">
                       {renderPhoneNumber(r.called)}
                     </td>
-                    <td className="py-2.5 px-3.5 text-center whitespace-nowrap font-sans">
-                      <span className={`inline-block px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                    <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
+                      <span className={`inline-block px-2.5 py-0.5 rounded text-[10px] font-medium uppercase ${
                         (r.callType || '').includes('Incoming')
-                          ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40'
+                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                           : (r.callType || '').includes('SMS')
-                          ? 'bg-purple-950 text-purple-300 border border-purple-500/40'
-                          : 'bg-blue-950 text-blue-300 border border-blue-500/40'
+                          ? 'bg-purple-500/10 text-purple-400 border border-purple-500/20'
+                          : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
                       }`}>
                         {r.callType}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3.5 whitespace-nowrap text-police-cyan text-[11px] font-medium">
+                    <td className="py-2.5 px-3.5 whitespace-nowrap text-slate-300 text-[11px]">
                       {r.timestampFormatted || r.timestamp}
                     </td>
-                    <td className="py-2.5 px-3.5 text-center whitespace-nowrap text-slate-200">
+                    <td className="py-2.5 px-3.5 text-center whitespace-nowrap text-slate-300">
                       {r.duration > 0 ? `${r.duration}s` : '0s'}
                     </td>
                     <td className="py-2.5 px-3.5 max-w-[240px]">
                       <div className="truncate">
-                        <span className="font-bold text-slate-100">{r.cellId || 'N/A'}</span>
+                        <span className="font-medium text-slate-100">{r.cellId || 'N/A'}</span>
                         {r.locationName && (
                           <span className="text-[11px] text-slate-400 block truncate" title={r.locationName}>
                             {r.locationName}
@@ -295,25 +295,25 @@ export function CallLogsModal({ isOpen, onClose, caseId, records = [], targetNum
         </div>
 
         {/* Footer with Pagination Controls */}
-        <div className="flex flex-wrap items-center justify-between pt-3.5 mt-3 border-t border-police-700/80 gap-3">
-          <div className="flex items-center space-x-2 text-xs font-mono">
+        <div className="flex flex-wrap items-center justify-between pt-3.5 mt-3 border-t border-slate-800 gap-3">
+          <div className="flex items-center space-x-2 text-xs">
             <button
               onClick={() => setPage(p => Math.max(1, p - 1))}
               disabled={page <= 1}
-              className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-police-900 border border-police-700 hover:bg-police-800 disabled:opacity-30 disabled:hover:bg-police-900 transition-all text-slate-200"
+              className="flex items-center space-x-1 px-3 py-1.5 rounded-md bg-slate-800 border border-slate-700 hover:bg-slate-750 disabled:opacity-30 transition-colors text-slate-200"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
               <span>Previous</span>
             </button>
 
             <span className="text-slate-400 px-2">
-              Page <strong className="text-police-cyan font-bold">{page}</strong> of <strong className="text-white">{totalPages}</strong>
+              Page <strong className="text-blue-400 font-medium">{page}</strong> of <strong className="text-white">{totalPages}</strong>
             </span>
 
             <button
               onClick={() => setPage(p => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages}
-              className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-police-900 border border-police-700 hover:bg-police-800 disabled:opacity-30 disabled:hover:bg-police-900 transition-all text-slate-200"
+              className="flex items-center space-x-1 px-3 py-1.5 rounded-md bg-slate-800 border border-slate-700 hover:bg-slate-750 disabled:opacity-30 transition-colors text-slate-200"
             >
               <span>Next</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -322,7 +322,7 @@ export function CallLogsModal({ isOpen, onClose, caseId, records = [], targetNum
 
           <button
             onClick={onClose}
-            className="px-5 py-2 text-xs font-bold bg-police-800 hover:bg-police-700 text-slate-200 hover:text-white rounded-xl border border-police-600 transition-all shadow-md"
+            className="px-4 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-750 text-slate-200 hover:text-white rounded-lg border border-slate-700 transition-colors"
           >
             Close
           </button>

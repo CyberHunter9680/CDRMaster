@@ -65,9 +65,9 @@ function AppContent() {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-police-950 text-slate-100 font-mono">
-        <div className="w-10 h-10 rounded-full border-2 border-police-cyan border-t-transparent animate-spin mb-4"></div>
-        <p className="text-sm tracking-wider text-police-cyan">INITIALIZING CYBER INTEL ENVIRONMENT...</p>
+      <div className="flex flex-col items-center justify-center min-h-screen bg-slate-950 text-slate-100 font-sans">
+        <div className="w-8 h-8 rounded-full border-2 border-blue-500 border-t-transparent animate-spin mb-3"></div>
+        <p className="text-sm text-slate-400">Loading CDR Analysis Platform...</p>
       </div>
     );
   }
@@ -77,7 +77,7 @@ function AppContent() {
   }
 
   return (
-    <div className="min-h-screen bg-police-950 flex flex-col text-slate-100 selection:bg-police-cyan selection:text-police-950">
+    <div className="min-h-screen bg-slate-950 flex flex-col text-slate-100 selection:bg-blue-600 selection:text-white">
       
       {/* Top Law Enforcement Header */}
       <Navbar

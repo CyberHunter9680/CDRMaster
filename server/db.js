@@ -153,7 +153,11 @@ class HybridDatabase {
         imei TEXT,
         imsi TEXT,
         "sourceFile" TEXT,
-        "createdAt" TEXT
+        "createdAt" TEXT,
+        "bPartyProvider" TEXT,
+        "bPartyCircle" TEXT,
+        "bPartyOperator" TEXT,
+        "towerAddress" TEXT
       );
 
       CREATE TABLE IF NOT EXISTS suspects (
@@ -186,6 +190,17 @@ class HybridDatabase {
       CREATE INDEX IF NOT EXISTS idx_cdr_case_cell ON cdr_records("caseId", "cellId");
       CREATE INDEX IF NOT EXISTS idx_cases_officer ON cases("officerEmail");
     `);
+
+    // Dynamic Postgres Column Migrations
+    const pgCols = [
+      'ALTER TABLE cdr_records ADD COLUMN IF NOT EXISTS "bPartyProvider" TEXT;',
+      'ALTER TABLE cdr_records ADD COLUMN IF NOT EXISTS "bPartyCircle" TEXT;',
+      'ALTER TABLE cdr_records ADD COLUMN IF NOT EXISTS "bPartyOperator" TEXT;',
+      'ALTER TABLE cdr_records ADD COLUMN IF NOT EXISTS "towerAddress" TEXT;'
+    ];
+    for (const sql of pgCols) {
+      try { await this.pgPool.query(sql); } catch (e) {}
+    }
   }
 
   async initSqliteTables() {
@@ -246,7 +261,11 @@ class HybridDatabase {
         imei TEXT,
         imsi TEXT,
         sourceFile TEXT,
-        createdAt TEXT
+        createdAt TEXT,
+        bPartyProvider TEXT,
+        bPartyCircle TEXT,
+        bPartyOperator TEXT,
+        towerAddress TEXT
       )
     `);
 
@@ -283,6 +302,17 @@ class HybridDatabase {
     await this.run('CREATE INDEX IF NOT EXISTS idx_cdr_case_timestamp ON cdr_records(caseId, timestamp);');
     await this.run('CREATE INDEX IF NOT EXISTS idx_cdr_case_cell ON cdr_records(caseId, cellId);');
     await this.run('CREATE INDEX IF NOT EXISTS idx_cases_officer ON cases(officerEmail);');
+
+    // Dynamic SQLite Column Migrations (Seamlessly updates existing databases)
+    const sqliteCols = [
+      'ALTER TABLE cdr_records ADD COLUMN bPartyProvider TEXT;',
+      'ALTER TABLE cdr_records ADD COLUMN bPartyCircle TEXT;',
+      'ALTER TABLE cdr_records ADD COLUMN bPartyOperator TEXT;',
+      'ALTER TABLE cdr_records ADD COLUMN towerAddress TEXT;'
+    ];
+    for (const sql of sqliteCols) {
+      try { await this.run(sql); } catch (e) {}
+    }
   }
 
   // ================= USERS & AUTH =================
@@ -347,6 +377,16 @@ class HybridDatabase {
   async getCaseById(id) {
     await this.ready;
     const row = await this.get('SELECT * FROM cases WHERE id = ?', [id]);
+    if (!row) return null;
+    return {
+      ...row,
+      files: JSON.parse(row.filesJson || '[]')
+    };
+  }
+
+  async getCaseByNumber(caseNumber) {
+    await this.ready;
+    const row = await this.get('SELECT * FROM cases WHERE "caseNumber" = ?', [caseNumber]);
     if (!row) return null;
     return {
       ...row,
@@ -442,18 +482,19 @@ class HybridDatabase {
 
           chunk.forEach(r => {
             placeholders.push(
-              `($${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++})`
+              `($${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++}, $${pIdx++})`
             );
             values.push(
               r.id, r.caseId, r.caller, r.called, r.targetNumber, r.callType,
               r.timestamp, r.timestampFormatted, r.duration || 0, r.cellId,
               r.locationName, r.lat, r.lng, r.azimuth || 0, r.imei || '',
-              r.imsi || '', r.sourceFile || '', r.createdAt || new Date().toISOString()
+              r.imsi || '', r.sourceFile || '', r.createdAt || new Date().toISOString(),
+              r.bPartyProvider || '', r.bPartyCircle || '', r.bPartyOperator || '', r.towerAddress || ''
             );
           });
 
           await client.query(
-            `INSERT INTO cdr_records (id, "caseId", caller, called, "targetNumber", "callType", timestamp, "timestampFormatted", duration, "cellId", "locationName", lat, lng, azimuth, imei, imsi, "sourceFile", "createdAt")
+            `INSERT INTO cdr_records (id, "caseId", caller, called, "targetNumber", "callType", timestamp, "timestampFormatted", duration, "cellId", "locationName", lat, lng, azimuth, imei, imsi, "sourceFile", "createdAt", "bPartyProvider", "bPartyCircle", "bPartyOperator", "towerAddress")
              VALUES ${placeholders.join(', ')}`,
             values
           );
@@ -471,8 +512,8 @@ class HybridDatabase {
         this.sqliteDb.serialize(() => {
           this.sqliteDb.run('BEGIN TRANSACTION');
           const stmt = this.sqliteDb.prepare(`
-            INSERT INTO cdr_records (id, caseId, caller, called, targetNumber, callType, timestamp, timestampFormatted, duration, cellId, locationName, lat, lng, azimuth, imei, imsi, sourceFile, createdAt)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO cdr_records (id, caseId, caller, called, targetNumber, callType, timestamp, timestampFormatted, duration, cellId, locationName, lat, lng, azimuth, imei, imsi, sourceFile, createdAt, bPartyProvider, bPartyCircle, bPartyOperator, towerAddress)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `);
 
           const chunkSize = 1000;
@@ -483,7 +524,8 @@ class HybridDatabase {
                 r.id, r.caseId, r.caller, r.called, r.targetNumber, r.callType,
                 r.timestamp, r.timestampFormatted, r.duration || 0, r.cellId,
                 r.locationName, r.lat, r.lng, r.azimuth || 0, r.imei || '',
-                r.imsi || '', r.sourceFile || '', r.createdAt || new Date().toISOString()
+                r.imsi || '', r.sourceFile || '', r.createdAt || new Date().toISOString(),
+                r.bPartyProvider || '', r.bPartyCircle || '', r.bPartyOperator || '', r.towerAddress || ''
               ]);
             });
           }
@@ -504,8 +546,18 @@ class HybridDatabase {
   }
 
   // ================= FAST SQL AGGREGATION FOR NUMBER LIST =================
-  async getCaseTargetNumbersAggregated(caseId, { limit = 100, offset = 0, search = '' } = {}) {
+  async getCaseTargetNumbersAggregated(caseId, limitOrOpts = 200, offset = 0, search = '') {
     await this.ready;
+    let limit = 200;
+    if (typeof limitOrOpts === 'object' && limitOrOpts !== null) {
+      limit = limitOrOpts.limit !== undefined ? Number(limitOrOpts.limit) : 200;
+      offset = limitOrOpts.offset !== undefined ? Number(limitOrOpts.offset) : 0;
+      search = limitOrOpts.search || '';
+    } else {
+      limit = typeof limitOrOpts === 'number' ? limitOrOpts : 200;
+      offset = Number(offset) || 0;
+      search = String(search || '');
+    }
 
     let searchSql = '';
     const params = [caseId];
@@ -548,31 +600,141 @@ class HybridDatabase {
         towersCount: Number(r.towersCount || 0),
         imei: r.imei || ''
       })),
-      totalCount: countRow ? Number(countRow.totalCount || countRow.totalcount || 0) : 0
+      totalCount: countRow ? Number(countRow.totalCount || countRow.totalcount || countRow.count || 0) : 0
+    };
+  }
+
+  // ================= FAST SQL AGGREGATION FOR B-PARTY LIST =================
+  async getCaseBPartiesAggregated(caseId, options = {}) {
+    await this.ready;
+    let aParties = [];
+    if (typeof options.aParties === 'string') {
+      aParties = options.aParties.split(',').map(s => s.trim()).filter(Boolean);
+    } else if (Array.isArray(options.aParties)) {
+      aParties = options.aParties.filter(Boolean);
+    }
+
+    const search = options.search || '';
+    const sortBy = options.sortBy || 'calls';
+    const limit = parseInt(options.limit) || 100;
+    const offset = parseInt(options.offset) || 0;
+
+    let filterSql = 'WHERE "caseId" = ? AND called IS NOT NULL AND called != \'\' AND called != \'UNKNOWN_PARTY\'';
+    const params = [caseId];
+
+    // Filter by specific selected A-parties if provided
+    if (aParties.length > 0) {
+      const placeholders = aParties.map(() => '?').join(', ');
+      filterSql += ` AND caller IN (${placeholders})`;
+      params.push(...aParties);
+    }
+
+    if (search) {
+      filterSql += ' AND (called LIKE ? OR "bPartyProvider" LIKE ? OR "bPartyCircle" LIKE ? OR "bPartyOperator" LIKE ?)';
+      const s = `%${search}%`;
+      params.push(s, s, s, s);
+    }
+
+    // Fast count and summary KPI
+    const countRow = await this.get(
+      `SELECT COUNT(DISTINCT called) as "totalCount", 
+              COUNT(*) as "totalInteractions",
+              SUM(duration) as "totalDuration"
+       FROM cdr_records ${filterSql}`,
+      params
+    );
+
+    let orderSql = 'ORDER BY "totalCalls" DESC, "totalDuration" DESC';
+    if (sortBy === 'duration') {
+      orderSql = 'ORDER BY "totalDuration" DESC, "totalCalls" DESC';
+    } else if (sortBy === 'recent') {
+      orderSql = 'ORDER BY "lastSeen" DESC';
+    } else if (sortBy === 'provider') {
+      orderSql = 'ORDER BY "bPartyProvider" ASC, "totalCalls" DESC';
+    }
+
+    const dataParams = [...params, limit, offset];
+    const rows = await this.all(
+      `SELECT 
+        called as "phoneNumber",
+        COUNT(*) as "totalCalls",
+        SUM(CASE WHEN "callType" LIKE '%Out%' THEN 1 ELSE 0 END) as "outCalls",
+        SUM(CASE WHEN "callType" LIKE '%In%' THEN 1 ELSE 0 END) as "inCalls",
+        SUM(CASE WHEN "callType" LIKE '%SMS%' THEN 1 ELSE 0 END) as "smsCount",
+        SUM(duration) as "totalDuration",
+        MIN(timestamp) as "firstSeen",
+        MAX(timestamp) as "lastSeen",
+        MAX("bPartyProvider") as "provider",
+        MAX("bPartyCircle") as "circle",
+        MAX("bPartyOperator") as "operator",
+        COUNT(DISTINCT "cellId") as "towersCount",
+        COUNT(DISTINCT caller) as "callerCount"
+       FROM cdr_records
+       ${filterSql}
+       GROUP BY called
+       ${orderSql}
+       LIMIT ? OFFSET ?`,
+      dataParams
+    );
+
+    return {
+      bParties: rows.map(r => ({
+        phoneNumber: r.phoneNumber,
+        totalCalls: Number(r.totalCalls || 0),
+        outCalls: Number(r.outCalls || 0),
+        inCalls: Number(r.inCalls || 0),
+        smsCount: Number(r.smsCount || 0),
+        totalDuration: Number(r.totalDuration || 0),
+        firstSeen: r.firstSeen,
+        lastSeen: r.lastSeen,
+        provider: r.provider || '',
+        circle: r.circle || '',
+        operator: r.operator || '',
+        towersCount: Number(r.towersCount || 0),
+        callerCount: Number(r.callerCount || 0)
+      })),
+      totalCount: countRow ? Number(countRow.totalCount || countRow.totalcount || 0) : 0,
+      totalInteractions: countRow ? Number(countRow.totalInteractions || countRow.totalinteractions || 0) : 0,
+      totalDuration: countRow ? Number(countRow.totalDuration || countRow.totalduration || 0) : 0
     };
   }
 
   // ================= ON-DEMAND MAP TRAJECTORY QUERY =================
-  async getTrajectoryForNumbers(caseId, phoneNumbersList = []) {
+  async getTrajectoryForNumbers(caseId, phoneNumbersList = [], bPartyFilter = null) {
     await this.ready;
-    if (!phoneNumbersList || phoneNumbersList.length === 0) return [];
 
-    let placeholders;
-    let params;
+    let filterNumberSql = '';
+    const params = [caseId];
 
-    if (this.isPostgres) {
-      placeholders = phoneNumbersList.map((_, i) => `$${i + 2}`).join(', ');
-      params = [caseId, ...phoneNumbersList];
-    } else {
-      placeholders = phoneNumbersList.map(() => '?').join(', ');
-      params = [caseId, ...phoneNumbersList];
+    if (phoneNumbersList && phoneNumbersList.length > 0) {
+      if (this.isPostgres) {
+        const placeholders = phoneNumbersList.map((_, i) => `$${i + 2}`).join(', ');
+        filterNumberSql = ` AND (caller IN (${placeholders}) OR called IN (${placeholders}))`;
+        params.push(...phoneNumbersList);
+      } else {
+        const placeholders = phoneNumbersList.map(() => '?').join(', ');
+        filterNumberSql = ` AND (caller IN (${placeholders}) OR called IN (${placeholders}))`;
+        params.push(...phoneNumbersList);
+      }
+    }
+
+    let bPartyClause = '';
+    if (bPartyFilter) {
+      if (this.isPostgres) {
+        bPartyClause = ` AND (called = $${params.length + 1} OR caller = $${params.length + 1})`;
+        params.push(bPartyFilter);
+      } else {
+        bPartyClause = ' AND (called = ? OR caller = ?)';
+        params.push(bPartyFilter, bPartyFilter);
+      }
     }
 
     const sql = `
-      SELECT id, "caseId", caller, called, "callType", timestamp, "timestampFormatted", duration, "cellId", "locationName", lat, lng, azimuth, imei
+      SELECT id, "caseId", caller, called, "callType", timestamp, "timestampFormatted", duration, "cellId", "locationName", "towerAddress", lat, lng, azimuth, imei, "bPartyProvider", "bPartyCircle", "bPartyOperator"
       FROM cdr_records
-      WHERE "caseId" = ${this.isPostgres ? '$1' : '?'} AND caller IN (${placeholders})
+      WHERE "caseId" = ${this.isPostgres ? '$1' : '?'} ${filterNumberSql} ${bPartyClause} AND lat IS NOT NULL AND lng IS NOT NULL
       ORDER BY timestamp ASC
+      LIMIT 5000
     `;
 
     const res = this.isPostgres
@@ -583,8 +745,22 @@ class HybridDatabase {
   }
 
   // ================= PAGINATED CALL RECORDS TABLE =================
-  async getPaginatedRecords(caseId, { limit = 50, offset = 0, target = '', search = '', filterType = 'ALL' } = {}) {
+  async getCaseCDRRecordsPaginated(caseId, limitOrOpts = 50, offset = 0, target = '', search = '', filterType = 'ALL') {
     await this.ready;
+    let limit = 50;
+    if (typeof limitOrOpts === 'object' && limitOrOpts !== null) {
+      limit = limitOrOpts.limit !== undefined ? Number(limitOrOpts.limit) : 50;
+      offset = limitOrOpts.offset !== undefined ? Number(limitOrOpts.offset) : 0;
+      target = limitOrOpts.target || '';
+      search = limitOrOpts.search || '';
+      filterType = limitOrOpts.filterType || 'ALL';
+    } else {
+      limit = typeof limitOrOpts === 'number' ? limitOrOpts : 50;
+      offset = Number(offset) || 0;
+      target = target || '';
+      search = search || '';
+      filterType = filterType || 'ALL';
+    }
 
     let filterSql = 'WHERE "caseId" = ?';
     const params = [caseId];
@@ -625,6 +801,10 @@ class HybridDatabase {
       records: rows,
       total: countRow ? Number(countRow.total || 0) : 0
     };
+  }
+
+  async getPaginatedRecords(caseId, opts = {}) {
+    return this.getCaseCDRRecordsPaginated(caseId, opts);
   }
 
   // ================= SUSPECTS INTELLIGENCE =================
@@ -671,13 +851,13 @@ class HybridDatabase {
       `INSERT INTO suspects (id, "phoneNumber", name, alias, "riskLevel", "linkedCasesJson", "addedBy", "officerEmail", notes, status, "createdAt", "updatedAt")
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        suspectData.id,
+        suspectData.id || `susp_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
         suspectData.phoneNumber,
         suspectData.name,
         suspectData.alias || '',
         suspectData.riskLevel || 'High',
         JSON.stringify(linked),
-        suspectData.addedBy || 'Officer',
+        suspectData.addedBy || suspectData.officerName || 'Officer',
         suspectData.officerEmail || '',
         suspectData.notes || '',
         suspectData.status || 'Active',
@@ -686,6 +866,37 @@ class HybridDatabase {
       ]
     );
     return { ...suspectData, linkedCases: linked };
+  }
+
+  async removeSuspect(id) {
+    await this.ready;
+    await this.run('DELETE FROM suspects WHERE id = ?', [id]);
+    return true;
+  }
+
+  async deleteSuspect(id) {
+    return this.removeSuspect(id);
+  }
+
+  async findCrossCaseSuspectMatches(caseId) {
+    await this.ready;
+    const suspects = await this.getAllSuspects();
+    if (suspects.length === 0) return [];
+
+    const rows = await this.all(
+      'SELECT DISTINCT caller as num FROM cdr_records WHERE "caseId" = ? UNION SELECT DISTINCT called as num FROM cdr_records WHERE "caseId" = ?',
+      [caseId, caseId]
+    );
+    const caseNumbers = new Set(rows.map(r => r.num).filter(Boolean));
+
+    const matches = suspects.filter(s => caseNumbers.has(s.phoneNumber)).map(s => ({
+      ...s,
+      flaggedBy: s.addedBy || 'Intelligence Branch',
+      firstFlaggedAt: s.createdAt,
+      casesInvolved: s.linkedCases || []
+    }));
+
+    return matches;
   }
 
   // ================= AUDIT LOGS =================

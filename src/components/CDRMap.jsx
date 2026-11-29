@@ -13,17 +13,28 @@ import {
   Radio,
   MapPin,
   Clock,
-  PlayCircle
+  PlayCircle,
+  AlertCircle
 } from 'lucide-react';
 import { getColorForIndex } from '../utils/colorPalette';
 import { RouteController } from './RouteController';
+
+// Fix Leaflet's default icon path issues in Vite/Webpack
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+  iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+  shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+});
 
 export function CDRMap({
   records = [],
   numbers = [],
   selectedNumbers = [],
   focusedNumber = null,
-  suspects = []
+  suspects = [],
+  bPartyFilter = null,
+  onClearBPartyFilter = null
 }) {
   const mapContainerRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -31,31 +42,80 @@ export function CDRMap({
   const routesLayerRef = useRef(null);
   const activeAnimationMarkerRef = useRef(null);
 
-  // Map state controls
-  const [tileLayerType, setTileLayerType] = useState('dark');
+  // OpenStreetMap is the sole primary map provider
   const [showRoute, setShowRoute] = useState(false);
   const [isPlaybackOpen, setIsPlaybackOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
 
-  // Filter records belonging to selected numbers
+  // 1. Sanitize, validate and filter records
+  // Supports valid latitude (-90 to 90) and longitude (-180 to 180)
   const filteredRecords = useMemo(() => {
-    if (!selectedNumbers || selectedNumbers.length === 0) return [];
-    const set = new Set(selectedNumbers);
-    return records.filter(r => (r.caller && set.has(r.caller)) || (r.called && set.has(r.called)));
-  }, [records, selectedNumbers]);
+    if (!records || records.length === 0) return [];
 
-  // Group trajectories chronologically
+    const validList = [];
+    for (const r of records) {
+      if (!r || r.lat === null || r.lat === undefined || r.lng === null || r.lng === undefined) continue;
+      const lat = typeof r.lat === 'number' ? r.lat : parseFloat(r.lat);
+      const lng = typeof r.lng === 'number' ? r.lng : parseFloat(r.lng);
+      if (isNaN(lat) || isNaN(lng)) continue;
+      if (lat < -90 || lat > 90 || lng < -180 || lng > 180) continue;
+      if (lat === 0 && lng === 0) continue; // skip null island
+
+      validList.push({
+        ...r,
+        lat,
+        lng,
+        caller: r.caller !== undefined && r.caller !== null ? String(r.caller).trim() : '',
+        called: r.called !== undefined && r.called !== null ? String(r.called).trim() : ''
+      });
+    }
+
+    let list = validList;
+
+    // Filter by selected target numbers if specified
+    if (selectedNumbers && selectedNumbers.length > 0) {
+      const set = new Set(selectedNumbers.map(n => String(n).trim()));
+      const filteredByNumber = list.filter(r => (r.caller && set.has(r.caller)) || (r.called && set.has(r.called)));
+      // Only apply filter if it doesn't eliminate all records
+      if (filteredByNumber.length > 0) {
+        list = filteredByNumber;
+      }
+    }
+
+    // Filter by B-Party if active
+    if (bPartyFilter) {
+      const bFilter = String(bPartyFilter).trim();
+      list = list.filter(r => r.called === bFilter || r.caller === bFilter);
+    }
+
+    return list;
+  }, [records, selectedNumbers, bPartyFilter]);
+
+  // Pre-calculate count of records at each coordinate for multiple records handling
+  const locationCounts = useMemo(() => {
+    const map = new Map();
+    filteredRecords.forEach(r => {
+      const key = `${r.lat.toFixed(5)},${r.lng.toFixed(5)}`;
+      map.set(key, (map.get(key) || 0) + 1);
+    });
+    return map;
+  }, [filteredRecords]);
+
+  // Group trajectories chronologically for route/movement drawing
   const numberTrajectories = useMemo(() => {
     const trajectories = {};
-    selectedNumbers.forEach((num) => {
-      const numRecords = records
-        .filter(r => r.caller === num || r.called === num)
-        .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+    const numbersToTrack = (selectedNumbers && selectedNumbers.length > 0)
+      ? selectedNumbers.map(n => String(n).trim())
+      : Array.from(new Set(filteredRecords.map(r => r.caller).filter(Boolean))).slice(0, 5);
+
+    numbersToTrack.forEach((num) => {
+      let numRecords = filteredRecords.filter(r => r.caller === num || r.called === num);
+      numRecords.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
 
       if (numRecords.length > 0) {
-        const numIdx = numbers.findIndex(n => (typeof n === 'string' ? n : n.phoneNumber) === num);
+        const numIdx = numbers.findIndex(n => String(typeof n === 'string' ? n : n.phoneNumber).trim() === num);
         trajectories[num] = {
           color: getColorForIndex(numIdx !== -1 ? numIdx : 0),
           records: numRecords
@@ -63,7 +123,7 @@ export function CDRMap({
       }
     });
     return trajectories;
-  }, [records, selectedNumbers, numbers]);
+  }, [filteredRecords, selectedNumbers, numbers]);
 
   const playbackSequence = useMemo(() => {
     return [...filteredRecords].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
@@ -71,39 +131,96 @@ export function CDRMap({
 
   // Initialize Leaflet Map with Canvas Renderer for Ultra High Performance
   useEffect(() => {
-    if (!mapContainerRef.current) return;
+    const container = mapContainerRef.current;
+    if (!container) return;
+
+    // StrictMode / Remount safety: clear any previous leaflet instance id on the DOM node
+    if (container._leaflet_id && !mapInstanceRef.current) {
+      container._leaflet_id = null;
+    }
 
     if (!mapInstanceRef.current) {
-      const canvasRenderer = L.canvas({ tolerance: 5 });
+      // Determine initial center from available records or fallback to India central/NCR
+      const startCenter = filteredRecords.length > 0 && filteredRecords[0].lat && filteredRecords[0].lng
+        ? [filteredRecords[0].lat, filteredRecords[0].lng]
+        : [28.6139, 77.2090]; // Delhi / NCR Default
 
-      const map = L.map(mapContainerRef.current, {
-        center: [28.6139, 77.2090],
+      const map = L.map(container, {
+        center: startCenter,
         zoom: 12,
         zoomControl: false,
         attributionControl: false,
         preferCanvas: true,
-        renderer: canvasRenderer
+        fadeAnimation: true
       });
 
       L.control.zoom({ position: 'topright' }).addTo(map);
 
-      const markersLayer = L.layerGroup().addTo(map);
       const routesLayer = L.layerGroup().addTo(map);
+      const markersLayer = L.layerGroup().addTo(map);
 
       markersLayerRef.current = markersLayer;
       routesLayerRef.current = routesLayer;
       mapInstanceRef.current = map;
+
+      // Immediate size invalidation
+      map.invalidateSize({ pan: false });
     }
 
     return () => {
       if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
+        try {
+          mapInstanceRef.current.off();
+          mapInstanceRef.current.remove();
+        } catch (e) {
+          console.warn('Map cleanup error:', e);
+        }
         mapInstanceRef.current = null;
+      }
+      if (container) {
+        container._leaflet_id = null;
       }
     };
   }, []);
 
-  // Update Base Tile Layer
+  // Multi-Stage Container Resize Handling (Eliminates gray tile delays / blank container lag)
+  useEffect(() => {
+    if (!mapInstanceRef.current || !mapContainerRef.current) return;
+    const map = mapInstanceRef.current;
+
+    const handleResize = () => {
+      if (map && mapContainerRef.current && mapContainerRef.current.clientHeight > 0) {
+        map.invalidateSize({ pan: false });
+      }
+    };
+
+    let resizeObserver = null;
+    if (window.ResizeObserver) {
+      resizeObserver = new ResizeObserver(() => {
+        handleResize();
+      });
+      resizeObserver.observe(mapContainerRef.current);
+    }
+    window.addEventListener('resize', handleResize);
+
+    // Staggered triggers to guarantee proper size as layout calculates
+    const timeouts = [
+      setTimeout(handleResize, 10),
+      setTimeout(handleResize, 60),
+      setTimeout(handleResize, 150),
+      setTimeout(handleResize, 300),
+      setTimeout(handleResize, 600),
+      setTimeout(handleResize, 1200)
+    ];
+
+    return () => {
+      if (resizeObserver) resizeObserver.disconnect();
+      window.removeEventListener('resize', handleResize);
+      timeouts.forEach(clearTimeout);
+    };
+  }, []);
+
+  // Dedicated OpenStreetMap (Open Map API) Tile Layer
   useEffect(() => {
     if (!mapInstanceRef.current) return;
     const map = mapInstanceRef.current;
@@ -114,21 +231,44 @@ export function CDRMap({
       }
     });
 
-    let tileUrl = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-    let maxZoom = 19;
+    const tileUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+    const fallbackUrl = 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png';
 
-    if (tileLayerType === 'streets') {
-      tileUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-    } else if (tileLayerType === 'satellite') {
-      tileUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-    }
-
-    L.tileLayer(tileUrl, {
-      maxZoom,
-      subdomains: 'abcd'
+    const tileLayer = L.tileLayer(tileUrl, {
+      maxZoom: 19,
+      subdomains: ['a', 'b', 'c'],
+      keepBuffer: 8,
+      updateWhenIdle: false,
+      updateWhenZooming: true,
+      crossOrigin: true
     }).addTo(map);
 
-  }, [tileLayerType]);
+    // Silent failover to humanitarian mirror if standard OSM encounters transient network drops
+    let failedCount = 0;
+    let swapped = false;
+    tileLayer.on('tileerror', () => {
+      failedCount++;
+      if (failedCount >= 4 && !swapped && mapInstanceRef.current) {
+        swapped = true;
+        try {
+          map.removeLayer(tileLayer);
+          L.tileLayer(fallbackUrl, {
+            maxZoom: 19,
+            subdomains: ['a', 'b', 'c'],
+            keepBuffer: 4,
+            updateWhenIdle: false
+          }).addTo(map);
+        } catch (err) {}
+      }
+    });
+
+    setTimeout(() => {
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.invalidateSize({ pan: false });
+      }
+    }, 50);
+
+  }, []);
 
   // High-Speed Canvas Marker & Route Rendering
   useEffect(() => {
@@ -181,7 +321,7 @@ export function CDRMap({
           const endR = numRecords[numRecords.length - 1];
 
           const startIcon = L.divIcon({
-            html: `<div class="waypoint-badge" style="background: #10B981; width: 24px; height: 24px;">🚩</div>`,
+            html: `<div class="waypoint-badge" style="background: #10B981; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid white; box-shadow: 0 4px 6px rgba(0,0,0,0.3); font-size: 11px;">🚩</div>`,
             className: 'custom-waypoint',
             iconSize: [24, 24],
             iconAnchor: [12, 12]
@@ -190,7 +330,7 @@ export function CDRMap({
 
           if (numRecords.length > 1) {
             const endIcon = L.divIcon({
-              html: `<div class="waypoint-badge" style="background: #EF4444; width: 24px; height: 24px;">🏁</div>`,
+              html: `<div class="waypoint-badge" style="background: #EF4444; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid white; box-shadow: 0 4px 6px rgba(0,0,0,0.3); font-size: 11px;">🏁</div>`,
               className: 'custom-waypoint',
               iconSize: [24, 24],
               iconAnchor: [12, 12]
@@ -203,73 +343,103 @@ export function CDRMap({
 
     // 2. High-Performance Canvas CircleMarkers
     filteredRecords.forEach((record) => {
-      const numIdx = numbers.findIndex(n => (typeof n === 'string' ? n : n.phoneNumber) === record.caller);
+      const numIdx = numbers.findIndex(n => String(typeof n === 'string' ? n : n.phoneNumber).trim() === record.caller);
       const color = getColorForIndex(numIdx !== -1 ? numIdx : 0);
 
       const latLng = [record.lat, record.lng];
       bounds.extend(latLng);
 
+      const locKey = `${record.lat.toFixed(5)},${record.lng.toFixed(5)}`;
+      const hitsAtTower = locationCounts.get(locKey) || 1;
+
       const circleMarker = L.circleMarker(latLng, {
-        radius: 7,
+        radius: hitsAtTower > 20 ? 9 : 7,
         fillColor: color.hex,
         color: '#ffffff',
         weight: 1.5,
-        opacity: 0.95,
+        opacity: 0.9,
         fillOpacity: 0.85
       }).addTo(markersLayer);
 
+      // Bind rich popup on click
       const popupHtml = `
-        <div class="p-3 font-sans text-xs min-w-[240px]">
-          <div class="flex items-center justify-between pb-2 mb-2 border-b border-police-700">
-            <div class="flex items-center space-x-1.5">
-              <div class="w-2.5 h-2.5 rounded-full" style="background: ${color.hex};"></div>
-              <span class="font-mono font-bold text-white text-xs">+91 ${record.caller}</span>
-            </div>
-            <span class="text-[10px] px-1.5 py-0.5 rounded font-bold uppercase tracking-wider ${
-              record.callType.includes('Incoming')
-                ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40'
-                : record.callType.includes('SMS')
-                ? 'bg-purple-950 text-purple-300 border border-purple-500/40'
-                : 'bg-blue-950 text-blue-300 border border-blue-500/40'
-            }">
-              ${record.callType}
-            </span>
+        <div class="p-3 font-sans text-xs min-w-[250px] max-w-[310px]">
+          <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-700">
+            <span class="font-semibold text-blue-400">${record.callType || 'Call Record'}</span>
+            <span class="text-slate-400 text-[11px]">${record.duration ? `${record.duration}s` : '0s'}</span>
           </div>
-
-          <div class="space-y-1.5 text-slate-300">
-            <div class="flex items-center justify-between">
-              <span class="text-slate-400">Other Party:</span>
-              <span class="font-mono font-semibold text-slate-100">+91 ${record.called || 'N/A'}</span>
+          
+          <div class="space-y-1.5 text-slate-200">
+            <div class="flex justify-between items-center text-[11px]">
+              <span class="text-slate-400">Caller (A):</span>
+              <span class="font-medium text-white">+91 ${record.caller}</span>
             </div>
 
-            <div class="flex items-center justify-between">
-              <span class="text-slate-400">Timestamp:</span>
-              <span class="font-mono text-police-cyan">${record.timestampFormatted || record.timestamp}</span>
+            <div class="flex justify-between items-center text-[11px]">
+              <span class="text-slate-400">Called (B):</span>
+              <span class="font-medium text-amber-300">+91 ${record.called}</span>
             </div>
 
-            <div class="flex items-center justify-between">
-              <span class="text-slate-400">Call Duration:</span>
-              <span class="font-mono text-slate-100 font-semibold">${record.duration} seconds</span>
+            ${record.bPartyProvider ? `
+              <div class="flex justify-between items-center text-[10px] text-slate-300">
+                <span class="text-slate-400">Carrier:</span>
+                <span class="font-medium text-slate-200 truncate max-w-[170px]" title="${record.bPartyProvider}">${record.bPartyProvider}</span>
+              </div>
+            ` : ''}
+
+            <div class="flex justify-between items-center text-[10px] text-slate-400">
+              <span>Time:</span>
+              <span>${record.timestampFormatted || record.timestamp}</span>
             </div>
 
-            <div class="flex items-start justify-between pt-1 border-t border-police-800">
-              <span class="text-slate-400">Tower Site:</span>
-              <span class="font-mono text-right text-slate-200 text-[11px] font-bold max-w-[140px] truncate" title="${record.locationName || record.cellId}">
-                ${record.locationName || record.cellId}
+            <div class="flex flex-col pt-1.5 border-t border-slate-700/80 space-y-0.5">
+              <span class="text-slate-400 text-[10px] font-medium">Tower Location:</span>
+              <span class="text-slate-200 text-[11px] leading-tight break-words font-medium" title="${record.towerAddress || record.locationName || record.cellId}">
+                ${record.towerAddress || record.locationName || record.cellId}
               </span>
             </div>
 
-            <div class="flex items-center justify-between text-[10px] text-slate-400 font-mono">
+            <div class="flex items-center justify-between text-[10px] text-slate-400 pt-1">
               <span>Coordinates:</span>
-              <span class="text-police-cyan font-bold">${record.lat.toFixed(6)}, ${record.lng.toFixed(6)}</span>
+              <span class="text-slate-300 font-medium">${Number(record.lat).toFixed(6)}, ${Number(record.lng).toFixed(6)} (${record.azimuth || 0}°)</span>
             </div>
 
+            ${hitsAtTower > 1 ? `
+              <div class="flex items-center justify-between text-[10px] text-amber-400 pt-0.5">
+                <span>Calls at this Site:</span>
+                <span class="font-semibold">${hitsAtTower.toLocaleString()}</span>
+              </div>
+            ` : ''}
+
             ${record.imei ? `
-              <div class="flex items-center justify-between text-[10px] text-slate-400 font-mono">
+              <div class="flex items-center justify-between text-[10px] text-slate-400">
                 <span>IMEI:</span>
                 <span>${record.imei}</span>
               </div>
             ` : ''}
+
+            <div class="mt-2.5 grid grid-cols-2 gap-1.5">
+              <a
+                href="https://www.openstreetmap.org/?mlat=${Number(record.lat).toFixed(6)}&mlon=${Number(record.lng).toFixed(6)}#map=16/${Number(record.lat).toFixed(6)}/${Number(record.lng).toFixed(6)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex items-center justify-center space-x-1 py-1.5 px-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-medium text-[10px] transition-colors"
+                title="View on OpenStreetMap"
+              >
+                <span>🗺️ OpenMap</span>
+                <span>↗</span>
+              </a>
+              <a
+                href="https://maps.google.com/maps?q=${Number(record.lat).toFixed(6)},${Number(record.lng).toFixed(6)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex items-center justify-center space-x-1 py-1.5 px-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-[10px] transition-colors shadow-sm"
+                title="View on Google Maps"
+              >
+                <span>📍 Google</span>
+                <span>↗</span>
+              </a>
+            </div>
           </div>
         </div>
       `;
@@ -277,23 +447,41 @@ export function CDRMap({
       circleMarker.bindPopup(popupHtml);
     });
 
-    if (bounds.isValid()) {
-      map.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
-    }
+    // Safe fitBounds with container dimension check
+    const applyBounds = () => {
+      if (!mapInstanceRef.current || !bounds.isValid()) return;
+      const container = mapContainerRef.current;
+      if (!container || container.clientHeight === 0 || container.clientWidth === 0) {
+        setTimeout(applyBounds, 100);
+        return;
+      }
+      map.invalidateSize({ pan: false });
+      if (filteredRecords.length === 1) {
+        map.setView([filteredRecords[0].lat, filteredRecords[0].lng], 15);
+      } else {
+        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 15 });
+      }
+    };
 
-  }, [filteredRecords, showRoute, numberTrajectories, tileLayerType, numbers]);
+    applyBounds();
+
+  }, [filteredRecords, showRoute, numberTrajectories, numbers, locationCounts]);
 
   // Focus on specific number
   useEffect(() => {
     if (!focusedNumber || !mapInstanceRef.current) return;
-    const numRecords = records.filter(r => r.caller === focusedNumber || r.called === focusedNumber);
+    const numRecords = filteredRecords.filter(r => r.caller === focusedNumber || r.called === focusedNumber);
     if (numRecords.length === 0) return;
 
     const bounds = L.latLngBounds(numRecords.map(r => [r.lat, r.lng]));
     if (bounds.isValid()) {
-      mapInstanceRef.current.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 });
+      if (numRecords.length === 1) {
+        mapInstanceRef.current.setView([numRecords[0].lat, numRecords[0].lng], 15);
+      } else {
+        mapInstanceRef.current.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 });
+      }
     }
-  }, [focusedNumber, records]);
+  }, [focusedNumber, filteredRecords]);
 
   // Playback step update
   useEffect(() => {
@@ -307,7 +495,7 @@ export function CDRMap({
       map.removeLayer(activeAnimationMarkerRef.current);
     }
 
-    const numIdx = numbers.findIndex(n => (typeof n === 'string' ? n : n.phoneNumber) === currentRec.caller);
+    const numIdx = numbers.findIndex(n => String(typeof n === 'string' ? n : n.phoneNumber).trim() === currentRec.caller);
     const color = getColorForIndex(numIdx !== -1 ? numIdx : 0);
 
     const animHtml = `
@@ -336,60 +524,51 @@ export function CDRMap({
   const activeRec = playbackSequence[currentStep];
 
   return (
-    <div className="relative w-full h-full rounded-xl overflow-hidden border border-police-700/80 shadow-2xl bg-police-950 flex flex-col isolate z-0">
-      
+    <div className="relative w-full h-full flex-1 rounded-xl overflow-hidden border border-slate-800 shadow-sm bg-slate-950 flex flex-col isolate z-0 min-h-[450px]">
+
       {/* Top Map Control Bar */}
       <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2">
-        
-        {/* Layer Switcher */}
-        <div className="flex items-center rounded-xl cyber-card p-1 border border-police-700 text-xs shadow-xl">
-          <button
-            onClick={() => setTileLayerType('dark')}
-            className={`px-2.5 py-1 rounded-lg font-medium transition-all ${
-              tileLayerType === 'dark'
-                ? 'bg-police-cyan text-police-950 font-bold shadow-glow-cyan'
-                : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            Dark Tactical
-          </button>
-          <button
-            onClick={() => setTileLayerType('satellite')}
-            className={`px-2.5 py-1 rounded-lg font-medium transition-all ${
-              tileLayerType === 'satellite'
-                ? 'bg-police-cyan text-police-950 font-bold shadow-glow-cyan'
-                : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            Satellite
-          </button>
-          <button
-            onClick={() => setTileLayerType('streets')}
-            className={`px-2.5 py-1 rounded-lg font-medium transition-all ${
-              tileLayerType === 'streets'
-                ? 'bg-police-cyan text-police-950 font-bold shadow-glow-cyan'
-                : 'text-slate-300 hover:text-white'
-            }`}
-          >
-            Street Map
-          </button>
+
+        {/* OpenStreetMap Active Badge */}
+        <div className="flex items-center rounded-lg bg-slate-900/90 px-3 py-1.5 border border-slate-700/80 text-xs shadow-md space-x-2">
+          <span>🗺️</span>
+          <span className="text-slate-200 font-medium">OpenStreetMap</span>
         </div>
 
         {/* Live Marker Count Pill */}
-        <div className="cyber-card px-3 py-1.5 rounded-xl border border-police-700 text-xs font-mono flex items-center space-x-2 shadow-xl">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span className="text-slate-200">
-            {filteredRecords.length} Hits Rendered (Canvas 60 FPS)
+        <div className="bg-slate-900/90 px-3 py-1.5 rounded-lg border border-slate-700/80 text-xs flex items-center space-x-2 shadow-md">
+          <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span className="text-slate-300">
+            {filteredRecords.length.toLocaleString()} Hits Plotted
           </span>
         </div>
+
+        {/* Active B-Party Filter Pill */}
+        {bPartyFilter && (
+          <div className="bg-slate-900/95 px-3 py-1.5 rounded-lg border border-blue-500/40 text-xs flex items-center space-x-2 shadow-md">
+            <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+            <span className="text-blue-400 font-medium">
+              B-Party: +91 {bPartyFilter}
+            </span>
+            {onClearBPartyFilter && (
+              <button
+                onClick={onClearBPartyFilter}
+                className="ml-1 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-750 text-slate-300 text-[10px] font-medium border border-slate-700 transition-colors"
+                title="Clear B-Party Filter"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        )}
 
       </div>
 
       {/* TOP-RIGHT CORNER: USER'S REQUESTED "DRAW ROUTE" CHECKBOX & TIMELINE BUTTON */}
       <div className="absolute top-3 right-12 z-20 flex items-center space-x-2">
-        
+
         {/* Trajectory Checkbox Toggle */}
-        <label className="flex items-center space-x-2.5 px-3.5 py-1.5 rounded-xl cyber-card-glow border border-police-cyan/60 text-xs font-bold text-police-cyan cursor-pointer shadow-glow-cyan transition-all hover:bg-police-900/90 select-none">
+        <label className="flex items-center space-x-2.5 px-3.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700 hover:border-slate-600 text-xs font-medium text-slate-200 cursor-pointer shadow-md transition-colors select-none">
           <input
             type="checkbox"
             checked={showRoute}
@@ -399,31 +578,43 @@ export function CDRMap({
                 setIsPlaybackOpen(true);
               }
             }}
-            className="w-4 h-4 rounded border-police-cyan text-police-cyan focus:ring-police-cyan focus:ring-offset-police-950 cursor-pointer accent-police-cyan"
+            className="w-4 h-4 rounded border-slate-600 text-blue-600 focus:ring-blue-500 focus:ring-offset-slate-900 cursor-pointer accent-blue-600"
           />
-          <Route className="w-4 h-4 text-police-cyan" />
-          <span className="tracking-wide">Draw Movement Route</span>
+          <Route className="w-4 h-4 text-blue-400" />
+          <span>Movement Path</span>
         </label>
 
         {/* Timeline Playback Toggle */}
         {showRoute && (
           <button
             onClick={() => setIsPlaybackOpen(!isPlaybackOpen)}
-            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-              isPlaybackOpen
-                ? 'bg-police-cyan text-police-950 border-police-cyan shadow-glow-cyan'
-                : 'cyber-card text-slate-300 hover:text-white border-police-700'
-            }`}
+            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors shadow-md ${isPlaybackOpen
+                ? 'bg-blue-600 text-white border-blue-500'
+                : 'bg-slate-900/90 text-slate-300 hover:text-white border-slate-700'
+              }`}
           >
             <PlayCircle className="w-4 h-4" />
-            <span>Playback Trajectory</span>
+            <span>Playback</span>
           </button>
         )}
 
       </div>
 
       {/* Leaflet Map Canvas Container */}
-      <div ref={mapContainerRef} className="w-full h-full min-h-[500px] z-0" />
+      <div ref={mapContainerRef} className="flex-1 w-full h-full min-h-[450px] z-0" />
+
+      {/* Empty State Overlay when no coordinates are present */}
+      {filteredRecords.length === 0 && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none p-4">
+          <div className="bg-slate-900/95 p-5 rounded-xl border border-slate-700 shadow-xl max-w-sm text-center pointer-events-auto">
+            <AlertCircle className="w-7 h-7 text-blue-400 mx-auto mb-2 opacity-80" />
+            <h4 className="text-white font-semibold text-sm mb-1">No Markers Plotted</h4>
+            <p className="text-slate-400 text-xs leading-relaxed">
+              Select one or more phone numbers from the left panel, or verify that the uploaded CDR contains valid tower coordinates.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Timeline Movement Playback Controller at Bottom */}
       {isPlaybackOpen && showRoute && (
@@ -441,18 +632,18 @@ export function CDRMap({
       )}
 
       {/* Map Legend Overlay at Bottom-Left */}
-      <div className="absolute bottom-4 left-4 z-20 cyber-card rounded-xl p-2.5 border border-police-700/80 text-[11px] font-mono shadow-xl hidden md:block">
-        <div className="text-slate-400 text-[10px] uppercase tracking-wider mb-1.5 font-bold">
-          Target Legend ({selectedNumbers.length} active)
+      <div className="absolute bottom-4 left-4 z-20 bg-slate-900/90 rounded-xl p-3 border border-slate-800 text-xs shadow-lg hidden md:block">
+        <div className="text-slate-400 text-[10px] uppercase tracking-wider mb-1.5 font-medium">
+          Targets ({selectedNumbers.length > 0 ? selectedNumbers.length : 'All'} active)
         </div>
-        <div className="max-h-28 overflow-y-auto space-y-1 pr-2">
-          {selectedNumbers.map((phone) => {
-            const idx = numbers.findIndex(n => (typeof n === 'string' ? n : n.phoneNumber) === phone);
+        <div className="max-h-28 overflow-y-auto space-y-1.5 pr-2">
+          {(selectedNumbers.length > 0 ? selectedNumbers : Array.from(new Set(filteredRecords.map(r => r.caller).filter(Boolean))).slice(0, 5)).map((phone) => {
+            const idx = numbers.findIndex(n => String(typeof n === 'string' ? n : n.phoneNumber).trim() === phone);
             const color = getColorForIndex(idx !== -1 ? idx : 0);
             return (
               <div key={phone} className="flex items-center space-x-2">
                 <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: color.hex }}></span>
-                <span className="text-slate-200 font-semibold">+91 {phone}</span>
+                <span className="text-slate-300 font-medium">+91 {phone}</span>
               </div>
             );
           })}

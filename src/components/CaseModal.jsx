@@ -45,28 +45,28 @@ export function CaseModal({ isOpen, onClose, onCreateCase }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-      <div className="relative w-full max-w-lg cyber-card rounded-2xl border border-police-cyan/40 p-6 text-slate-100 shadow-2xl">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
+      <div className="relative w-full max-w-lg bg-slate-900 rounded-xl border border-slate-800 p-6 text-slate-100 shadow-2xl">
         
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 mb-4 border-b border-police-700">
+        <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-800">
           <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-xl bg-police-cyan/10 border border-police-cyan/30 text-police-cyan">
+            <div className="p-2.5 rounded-lg bg-blue-600/10 border border-blue-500/20 text-blue-500">
               <FolderPlus className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white tracking-wide">
+              <h2 className="text-base font-semibold text-white tracking-normal">
                 Register New Police Case
               </h2>
-              <p className="text-xs text-slate-400 font-mono">
-                INITIALIZE INVESTIGATION FILE & CDR WORKSPACE
+              <p className="text-xs text-slate-400">
+                Initialize investigation file & CDR workspace
               </p>
             </div>
           </div>
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-police-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -74,8 +74,8 @@ export function CaseModal({ isOpen, onClose, onCreateCase }) {
 
         {/* Error Alert */}
         {error && (
-          <div className="mb-4 p-3 rounded-lg bg-red-950/70 border border-red-500/50 text-red-300 text-xs flex items-center space-x-2">
-            <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-400" />
+          <div className="mb-4 p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center space-x-2">
+            <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
             <span>{error}</span>
           </div>
         )}
@@ -85,8 +85,8 @@ export function CaseModal({ isOpen, onClose, onCreateCase }) {
             
             {/* Case Number */}
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-                Case / FIR Number <span className="text-police-cyan">*</span>
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                Case / FIR Number <span className="text-blue-400">*</span>
               </label>
               <input
                 type="text"
@@ -94,19 +94,19 @@ export function CaseModal({ isOpen, onClose, onCreateCase }) {
                 onChange={(e) => setCaseNumber(e.target.value)}
                 placeholder="e.g. CR-2026/0491"
                 required
-                className="w-full px-3 py-2 text-sm rounded-lg bg-police-950 border border-police-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-police-cyan focus:ring-1 focus:ring-police-cyan font-mono"
+                className="w-full px-3 py-2 text-xs rounded-lg bg-slate-950 border border-slate-750 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
               />
             </div>
 
             {/* Category */}
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">
                 Crime Category
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg bg-police-950 border border-police-700 text-slate-100 focus:outline-none focus:border-police-cyan focus:ring-1 focus:ring-police-cyan"
+                className="w-full px-3 py-2 text-xs rounded-lg bg-slate-950 border border-slate-750 text-slate-100 focus:outline-none focus:border-blue-500"
               >
                 <option value="Cyber Crime">Cyber Crime / Financial Fraud</option>
                 <option value="Robbery">Robbery / Dacoity</option>
@@ -123,8 +123,8 @@ export function CaseModal({ isOpen, onClose, onCreateCase }) {
 
           {/* Case Name */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-              Case Title / Operation Name <span className="text-police-cyan">*</span>
+            <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              Case Title / Operation Name <span className="text-blue-400">*</span>
             </label>
             <input
               type="text"
@@ -132,7 +132,7 @@ export function CaseModal({ isOpen, onClose, onCreateCase }) {
               onChange={(e) => setCaseName(e.target.value)}
               placeholder="e.g. Operation Hawk - Highway Cargo Theft Ring"
               required
-              className="w-full px-3 py-2 text-sm rounded-lg bg-police-950 border border-police-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-police-cyan focus:ring-1 focus:ring-police-cyan"
+              className="w-full px-3 py-2 text-xs rounded-lg bg-slate-950 border border-slate-750 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
             />
           </div>
 
@@ -140,7 +140,7 @@ export function CaseModal({ isOpen, onClose, onCreateCase }) {
             
             {/* IO Name */}
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">
                 Investigating Officer
               </label>
               <input
@@ -148,22 +148,22 @@ export function CaseModal({ isOpen, onClose, onCreateCase }) {
                 value={officerName}
                 onChange={(e) => setOfficerName(e.target.value)}
                 placeholder="Officer Name"
-                className="w-full px-3 py-2 text-sm rounded-lg bg-police-950 border border-police-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-police-cyan"
+                className="w-full px-3 py-2 text-xs rounded-lg bg-slate-950 border border-slate-750 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
               />
             </div>
 
             {/* Priority */}
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">
                 Priority Level
               </label>
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg bg-police-950 border border-police-700 text-slate-100 focus:outline-none focus:border-police-cyan"
+                className="w-full px-3 py-2 text-xs rounded-lg bg-slate-950 border border-slate-750 text-slate-100 focus:outline-none focus:border-blue-500"
               >
-                <option value="Critical">Critical Priority</option>
-                <option value="High">High Priority</option>
+                <option value="Critical">Critical</option>
+                <option value="High">High</option>
                 <option value="Medium">Medium</option>
                 <option value="Low">Low</option>
               </select>
@@ -171,14 +171,14 @@ export function CaseModal({ isOpen, onClose, onCreateCase }) {
 
             {/* Incident Date */}
             <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+              <label className="block text-xs font-medium text-slate-300 mb-1.5">
                 Incident Date
               </label>
               <input
                 type="date"
                 value={incidentDate}
                 onChange={(e) => setIncidentDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm rounded-lg bg-police-950 border border-police-700 text-slate-100 focus:outline-none focus:border-police-cyan"
+                className="w-full px-3 py-2 text-xs rounded-lg bg-slate-950 border border-slate-750 text-slate-100 focus:outline-none focus:border-blue-500"
               />
             </div>
 
@@ -186,34 +186,34 @@ export function CaseModal({ isOpen, onClose, onCreateCase }) {
 
           {/* Description */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-              Case Summary / Initial Intelligence Notes
+            <label className="block text-xs font-medium text-slate-300 mb-1.5">
+              Case Summary / Initial Notes
             </label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
               placeholder="Brief details regarding the incident, target suspect numbers, FIR station, etc..."
-              className="w-full px-3 py-2 text-sm rounded-lg bg-police-950 border border-police-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-police-cyan"
+              className="w-full px-3 py-2 text-xs rounded-lg bg-slate-950 border border-slate-750 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
             />
           </div>
 
           {/* Buttons */}
-          <div className="flex items-center justify-end space-x-3 pt-3 border-t border-police-700">
+          <div className="flex items-center justify-end space-x-3 pt-3 border-t border-slate-800">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-slate-300 hover:text-white bg-police-800 hover:bg-police-700 rounded-lg transition-colors"
+              className="px-4 py-2 text-xs font-medium text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-750 rounded-lg transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="flex items-center space-x-2 px-5 py-2 text-xs font-bold uppercase tracking-wider bg-police-cyan text-police-950 hover:bg-cyan-300 rounded-lg transition-all shadow-glow-cyan disabled:opacity-50"
+              className="flex items-center space-x-1.5 px-4 py-2 text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors shadow-sm disabled:opacity-50"
             >
               <FolderPlus className="w-4 h-4" />
-              <span>{submitting ? 'Creating...' : 'Create Case File'}</span>
+              <span>{submitting ? 'Creating...' : 'Create Case'}</span>
             </button>
           </div>
         </form>

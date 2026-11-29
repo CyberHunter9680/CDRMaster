@@ -132,11 +132,12 @@ export function parseCDRBuffer(buffer, originalFileName = 'cdr_upload.xlsx') {
       const duration = parseDuration(rawDuration);
 
       let cellId = getFieldValue(row, columnMap.cellId) || '';
-      let locationName = getFieldValue(row, columnMap.location) || getFieldValue(row, columnMap.address) || '';
+      let addressVal = getFieldValue(row, columnMap.address) || getFieldValue(row, columnMap.firstCellAddress) || '';
+      let locationName = getFieldValue(row, columnMap.location) || addressVal || '';
       let rawLat = getFieldValue(row, columnMap.lat);
       let rawLng = getFieldValue(row, columnMap.lng);
 
-      // Extract accurate coordinates
+      // Extract accurate coordinates and tower address
       const coords = resolveExactCoordinates({
         rawLat,
         rawLng,
@@ -150,9 +151,18 @@ export function parseCDRBuffer(buffer, originalFileName = 'cdr_upload.xlsx') {
         caller
       });
 
-      const azimuth = coords.azimuth || parseInt(getFieldValue(row, columnMap.azimuth)) || (index * 60) % 360;
+      const azimuth = coords.azimuth !== null && coords.azimuth !== undefined ? coords.azimuth : (parseInt(getFieldValue(row, columnMap.azimuth)) || (index * 60) % 360);
       const imei = getFieldValue(row, columnMap.imei) || "";
       const imsi = getFieldValue(row, columnMap.imsi) || "";
+
+      // Telecom metadata & B-party intelligence
+      const bPartyProvider = getFieldValue(row, columnMap.bPartyProvider) || "";
+      const bPartyCircle = getFieldValue(row, columnMap.bPartyCircle) || "";
+      const bPartyOperator = getFieldValue(row, columnMap.bPartyOperator) || "";
+      const circle = getFieldValue(row, columnMap.circle) || "";
+      const operator = getFieldValue(row, columnMap.operator) || "";
+      const roaming = getFieldValue(row, columnMap.roaming) || "";
+      const towerAddress = addressVal || coords.towerAddress || coords.locationName || locationName || "";
 
       parsedRecords[validCount] = {
         id: `rec_${Date.now()}_${index}_${Math.random().toString(36).substr(2, 4)}`,
@@ -165,11 +175,18 @@ export function parseCDRBuffer(buffer, originalFileName = 'cdr_upload.xlsx') {
         duration,
         cellId: cellId || coords.cellId || `TOW-${1000 + (index % 50)}`,
         locationName: coords.locationName || locationName || `Cell ${cellId || index + 1}`,
+        towerAddress: towerAddress || coords.locationName || locationName,
         lat: coords.lat,
         lng: coords.lng,
         azimuth,
         imei,
         imsi,
+        bPartyProvider,
+        bPartyCircle,
+        bPartyOperator,
+        circle,
+        operator,
+        roaming,
         sourceFile: originalFileName
       };
 
@@ -368,31 +385,32 @@ function extractCoordinatesFromString(text) {
   if (!text || typeof text !== 'string') return null;
 
   // 1. Google Maps URL e.g. "https://maps.google.com/maps/?q=27.784502,76.94293"
-  const urlMatch = text.match(/[?&]q=([2-3]\d\.\d+)[,\s]+([6-9]\d\.\d+)/);
+  const urlMatch = text.match(/[?&]q=([0-3]?\d\.\d+)[,\s]+([6-9]\d\.\d+)/);
   if (urlMatch) {
-    return {
-      lat: parseFloat(urlMatch[1]),
-      lng: parseFloat(urlMatch[2])
-    };
+    const lat = parseFloat(urlMatch[1]);
+    const lng = parseFloat(urlMatch[2]);
+    if (lat >= 6 && lat <= 38 && lng >= 68 && lng <= 98) {
+      return { lat, lng };
+    }
   }
 
   // 2. Lat-Long-Azimuth e.g. "27.784502 76.94293 70" or "27.784502 76.94293"
-  const latLongAzMatch = text.match(/([2-3]\d\.\d{3,8})[\s,\/:\-_|]+([6-9]\d\.\d{3,8})(?:[\s,\/:\-_|]+(\d{1,3}))?/);
+  const latLongAzMatch = text.match(/([0-3]?\d\.\d{3,8})[\s,\/:\-_|]+([6-9]\d\.\d{3,8})(?:[\s,\/:\-_|]+(\d{1,3}))?/);
   if (latLongAzMatch) {
     const c1 = parseFloat(latLongAzMatch[1]);
     const c2 = parseFloat(latLongAzMatch[2]);
     const az = latLongAzMatch[3] ? parseInt(latLongAzMatch[3]) : null;
-    if (!isNaN(c1) && !isNaN(c2)) {
+    if (!isNaN(c1) && !isNaN(c2) && c1 >= 6 && c1 <= 38 && c2 >= 68 && c2 <= 98) {
       return { lat: c1, lng: c2, azimuth: az };
     }
   }
 
   // 3. Swapped match e.g. "76.94293 27.784502"
-  const swapped = text.match(/([6-9]\d\.\d{3,8})[\s,\/:\-_|]+([2-3]\d\.\d{3,8})/);
+  const swapped = text.match(/([6-9]\d\.\d{3,8})[\s,\/:\-_|]+([0-3]?\d\.\d{3,8})/);
   if (swapped) {
     const c1 = parseFloat(swapped[1]);
     const c2 = parseFloat(swapped[2]);
-    if (!isNaN(c1) && !isNaN(c2)) {
+    if (!isNaN(c1) && !isNaN(c2) && c2 >= 6 && c2 <= 38 && c1 >= 68 && c1 <= 98) {
       return { lat: c2, lng: c1 };
     }
   }
@@ -404,11 +422,12 @@ function extractCoordinatesFromString(text) {
  * Cross-references all sheets in workbook to build:
  * 1. towerLookup (Cell ID -> Lat/Lng)
  * 2. lacLookup (LAC Prefix -> Lat/Lng)
- * 3. fileBaseLocation (Primary locality of the case)
+ * 3. fileBaseLocation (Primary locality learned from actual workbook data)
  */
 function extractIntelligenceFromWorkbook(workbook) {
   const towerLookup = new Map();
   const lacLookup = new Map();
+  const locCounts = new Map();
   let fileBaseLocation = null;
 
   if (!workbook || !workbook.SheetNames) {
@@ -450,8 +469,12 @@ function extractIntelligenceFromWorkbook(workbook) {
           lacLookup.set(lacKey, { lat, lng, locationName: locName });
         }
 
-        if (!fileBaseLocation) {
-          fileBaseLocation = { lat, lng, name: locName || 'Case Primary Base Tower' };
+        // Track most frequent epicenter of the case
+        const locKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+        const count = (locCounts.get(locKey) || 0) + 1;
+        locCounts.set(locKey, count);
+        if (!fileBaseLocation || count > (fileBaseLocation.count || 0)) {
+          fileBaseLocation = { lat, lng, name: locName || 'Case Primary Base Tower', count };
         }
       }
     });
@@ -506,32 +529,41 @@ function detectColumns(keys) {
   map.caller = findMatch(['cdrno', 'calling', 'caller', 'aparty', 'target', 'origmsisdn', 'origination', 'msisdn1', 'from', 'phone1', 'source', 'a_num', 'anum']);
   map.called = findMatch(['bparty', 'called', 'receiver', 'destination', 'termmsisdn', 'termination', 'msisdn2', 'to', 'phone2', 'b_num', 'bnum']);
   map.callType = findMatch(['calltype', 'type', 'direction', 'servicetype', 'event', 'action', 'call_category', 'eventtype']);
-  
+
   map.date = findMatch(['call_date', 'date', 'start_date', 'calldate']);
   map.time = findMatch(['call_time', 'time', 'start_time', 'calltime']);
   map.timestamp = findMatch(['datetime', 'timestamp', 'start', 'event_time']);
-  
+
   map.duration = findMatch(['duration', 'dur', 'secs', 'length', 'calllength', 'actual_duration', 'bill_sec', 'talktime']);
-  
+
   map.cellId = findMatch(['firstcellid', 'cellid', 'cell', 'cgi', 'siteid', 'towerid', 'lac', 'firstcell', 'lastcell', 'start_cell', 'first_cgi']);
-  map.address = findMatch(['firstcellidaddress', 'toweraddress', 'siteaddress', 'address']);
-  map.location = findMatch(['location', 'maincity', 'subcity', 'sitename', 'towername', 'area', 'city', 'circle', 'state']);
-  
+  map.firstCellAddress = findMatch(['firstcellidaddress', 'firstcelladdress', 'toweraddress', 'siteaddress']);
+  map.address = map.firstCellAddress || findMatch(['address', 'site_address', 'tower_address']);
+  map.location = findMatch(['maincity', 'subcity', 'sitename', 'towername', 'area', 'city', 'location']);
+
   // Latitude & Lat-Long-Azimuth variants
   map.lat = findMatch([
-    'latlongazimuth', 'latitude', 'towerlat', 'sitelat', 'celllat', 'firstcelllat', 
+    'latlongazimuth', 'latitude', 'towerlat', 'sitelat', 'celllat', 'firstcelllat',
     'startlat', 'origlat', 'gpslat', 'ycoord', 'northing', 'lat'
   ]);
 
   // Longitude variants
   map.lng = findMatch([
-    'longitude', 'towerlong', 'sitelng', 'sitelong', 'celllong', 'firstcelllong', 
+    'longitude', 'towerlong', 'sitelng', 'sitelong', 'celllong', 'firstcelllong',
     'startlong', 'origlong', 'gpslong', 'xcoord', 'easting', 'long', 'lng', 'lon'
   ]);
 
   map.azimuth = findMatch(['azimuth', 'sector', 'degree', 'angle', 'beam', 'antenna_direction']);
   map.imei = findMatch(['imei', 'deviceid', 'first_imei', 'equipment_id']);
   map.imsi = findMatch(['imsi', 'simid', 'sim_no', 'subscriber_id']);
+
+  // B-Party and Telecom Network columns
+  map.bPartyProvider = findMatch(['bpartyprovider', 'partybprovider', 'bprovider', 'calledprovider']);
+  map.bPartyCircle = findMatch(['bpartycircle', 'partybcircle', 'bcircle', 'calledcircle']);
+  map.bPartyOperator = findMatch(['bpartyoperator', 'partyboperator', 'boperator', 'calledoperator']);
+  map.circle = findMatch(['circle', 'telecomcircle', 'servicearea']);
+  map.operator = findMatch(['operator', 'telecomoperator', 'carrier', 'serviceprovider']);
+  map.roaming = findMatch(['roaming', 'roamcircle', 'roamstate']);
 
   if (!map.caller && keys.length > 0) map.caller = keys[0];
   if (!map.called && keys.length > 1) map.called = keys[1];

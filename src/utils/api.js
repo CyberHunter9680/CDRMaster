@@ -61,8 +61,13 @@ export const api = {
   getCaseById: (id) => request(`/cases/${id}`),
   getCaseNumbers: (caseId, { limit = 200, offset = 0, search = '' } = {}) =>
     request(`/cases/${caseId}/numbers?limit=${limit}&offset=${offset}&search=${encodeURIComponent(search)}`),
-  getTrajectory: (caseId, numbersList = []) =>
-    request(`/cases/${caseId}/trajectory?numbers=${encodeURIComponent(numbersList.join(','))}`),
+  getTrajectory: (caseId, numbersList = [], bParty = null) => {
+    let url = `/cases/${caseId}/trajectory?numbers=${encodeURIComponent(numbersList.join(','))}`;
+    if (bParty) url += `&bParty=${encodeURIComponent(bParty)}`;
+    return request(url);
+  },
+  getBParties: (caseId, { aParties = [], search = '', sortBy = 'calls', limit = 100, offset = 0 } = {}) =>
+    request(`/cases/${caseId}/b-parties?aParties=${encodeURIComponent(Array.isArray(aParties) ? aParties.join(',') : aParties)}&search=${encodeURIComponent(search)}&sortBy=${sortBy}&limit=${limit}&offset=${offset}`),
   getRecords: (caseId, { limit = 50, offset = 0, target = '', search = '', filterType = 'ALL' } = {}) =>
     request(`/cases/${caseId}/records?limit=${limit}&offset=${offset}&target=${encodeURIComponent(target || '')}&search=${encodeURIComponent(search)}&filterType=${filterType}`),
 

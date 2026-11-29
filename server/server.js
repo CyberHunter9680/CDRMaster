@@ -119,13 +119,44 @@ app.get('/api/cases/:id/trajectory', authMiddleware, async (req, res) => {
   try {
     const caseId = req.params.id;
     const numbersParam = req.query.numbers || '';
+    const bPartyFilter = req.query.bParty || null;
     const numbersList = numbersParam ? numbersParam.split(',').map(s => s.trim()).filter(Boolean) : [];
 
-    const records = await db.getTrajectoryForNumbers(caseId, numbersList);
+    const records = await db.getTrajectoryForNumbers(caseId, numbersList, bPartyFilter);
     res.json({
       success: true,
       count: records.length,
       records
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// High-Speed Aggregated B-Parties API (Party B Intelligence & Analytics)
+app.get('/api/cases/:id/b-parties', authMiddleware, async (req, res) => {
+  try {
+    const caseId = req.params.id;
+    const aParties = req.query.aParties || '';
+    const search = req.query.search || '';
+    const sortBy = req.query.sortBy || 'calls';
+    const limit = parseInt(req.query.limit) || 100;
+    const offset = parseInt(req.query.offset) || 0;
+
+    const result = await db.getCaseBPartiesAggregated(caseId, {
+      aParties,
+      search,
+      sortBy,
+      limit,
+      offset
+    });
+
+    res.json({
+      success: true,
+      totalCount: result.totalCount,
+      totalInteractions: result.totalInteractions,
+      totalDuration: result.totalDuration,
+      bParties: result.bParties
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -266,12 +297,12 @@ app.post('/api/cases/:id/upload-cdr', authMiddleware, upload.single('file'), asy
     // Bulk batch insert into SQLite (Transaction-based)
     await db.addCDRRecordsBulk(recordsWithCase);
 
-    const totalCountRow = await db.get('SELECT COUNT(*) as total, COUNT(DISTINCT caller) as uniqueCount FROM cdr_records WHERE caseId = ?', [caseId]);
+    const totalCountRow = await db.get('SELECT COUNT(*) as total, COUNT(DISTINCT caller) as "uniqueCount" FROM cdr_records WHERE "caseId" = ?', [caseId]);
     const updatedFiles = Array.from(new Set([...(caseData.files || []), req.file.originalname]));
 
     await db.updateCase(caseId, {
-      totalRecords: totalCountRow.total,
-      uniqueNumbersCount: totalCountRow.uniqueCount,
+      totalRecords: Number(totalCountRow?.total || 0),
+      uniqueNumbersCount: Number(totalCountRow?.uniqueCount || totalCountRow?.uniquecount || 0),
       files: updatedFiles
     });
 
@@ -400,23 +431,38 @@ app.get('/api/admin/stats', authMiddleware, requireAdmin, async (req, res) => {
       categoriesMap[cat] = (categoriesMap[cat] || 0) + 1;
     });
 
-    const hourlyRows = await db.all(`
-      SELECT CAST(strftime('%H', timestamp) AS INTEGER) as hour, COUNT(*) as count
-      FROM cdr_records
-      WHERE timestamp IS NOT NULL
-      GROUP BY hour
-    `);
-    const hourlyDistribution = new Array(24).fill(0);
-    hourlyRows.forEach(r => {
-      if (r.hour >= 0 && r.hour < 24) {
-        hourlyDistribution[r.hour] = r.count;
+    let hourlyDistribution = new Array(24).fill(0);
+    try {
+      let hourlyRows = [];
+      if (db.isPostgres) {
+        hourlyRows = await db.all(`
+          SELECT CAST(SUBSTRING(timestamp, 12, 2) AS INTEGER) as hour, COUNT(*) as count
+          FROM cdr_records
+          WHERE timestamp IS NOT NULL AND LENGTH(timestamp) >= 13
+          GROUP BY hour
+        `);
+      } else {
+        hourlyRows = await db.all(`
+          SELECT CAST(substr(timestamp, 12, 2) AS INTEGER) as hour, COUNT(*) as count
+          FROM cdr_records
+          WHERE timestamp IS NOT NULL AND length(timestamp) >= 13
+          GROUP BY hour
+        `);
       }
-    });
+      hourlyRows.forEach(r => {
+        const h = Number(r.hour);
+        if (h >= 0 && h < 24) {
+          hourlyDistribution[h] = Number(r.count || 0);
+        }
+      });
+    } catch (e) {
+      console.warn('Hourly stats fallback error:', e.message);
+    }
 
     const callTypeRows = await db.all(`
-      SELECT callType, COUNT(*) as count
+      SELECT "callType", COUNT(*) as count
       FROM cdr_records
-      GROUP BY callType
+      GROUP BY "callType"
     `);
     const callTypesMap = {
       'Outgoing Call': 0,
@@ -426,10 +472,11 @@ app.get('/api/admin/stats', authMiddleware, requireAdmin, async (req, res) => {
       'Data Session': 0
     };
     callTypeRows.forEach(r => {
-      if (callTypesMap[r.callType] !== undefined) {
-        callTypesMap[r.callType] = r.count;
+      const type = r.callType || r.calltype || 'Outgoing Call';
+      if (callTypesMap[type] !== undefined) {
+        callTypesMap[type] = Number(r.count || 0);
       } else {
-        callTypesMap['Outgoing Call'] += r.count;
+        callTypesMap['Outgoing Call'] += Number(r.count || 0);
       }
     });
 

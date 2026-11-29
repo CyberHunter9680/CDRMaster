@@ -9,28 +9,28 @@ export default {
     extend: {
       colors: {
         police: {
-          950: '#060B13',
-          900: '#0B132B',
-          850: '#111D3E',
-          800: '#1C2541',
-          700: '#2A3B66',
-          600: '#3A506B',
-          cyan: '#00F0FF',
-          neon: '#00E5FF',
-          accent: '#3B82F6',
-          danger: '#EF4444',
-          success: '#10B981',
-          warning: '#F59E0B',
+          950: '#0b0f17',
+          900: '#111827',
+          850: '#161f30',
+          800: '#1e293b',
+          700: '#334155',
+          600: '#475569',
+          cyan: '#3b82f6', // Clean cobalt blue instead of neon electric cyan
+          neon: '#2563eb',
+          accent: '#2563eb',
+          danger: '#ef4444',
+          success: '#10b981',
+          warning: '#f59e0b',
         }
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+        sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
       },
       boxShadow: {
-        'glow-cyan': '0 0 20px rgba(0, 240, 255, 0.25)',
-        'glow-danger': '0 0 20px rgba(239, 68, 68, 0.35)',
-        'glow-success': '0 0 20px rgba(16, 185, 129, 0.25)',
+        'glow-cyan': '0 2px 8px rgba(37, 99, 235, 0.15)',
+        'glow-danger': '0 2px 8px rgba(239, 68, 68, 0.15)',
+        'glow-success': '0 2px 8px rgba(16, 185, 129, 0.15)',
       }
     },
   },

@@ -14,12 +14,15 @@ import {
   Download,
   Clock,
   Layers,
-  AlertCircle,
-  Zap
+  Zap,
+  Columns,
+  Columns3,
+  Users
 } from 'lucide-react';
 import { NumberList } from './NumberList';
 import { CDRMap } from './CDRMap';
 import { CDRUploader } from './CDRUploader';
+import { BPartyPanel } from './BPartyPanel';
 import { SuspectModal } from './SuspectModal';
 import { CallLogsModal } from './CallLogsModal';
 import { MatchAlertModal } from './MatchAlertModal';
@@ -34,7 +37,7 @@ export function CaseDetails({
 }) {
   const { isAdmin } = useAuth();
   const [caseData, setCaseData] = useState(null);
-  
+
   // High-Scale Big Data State
   const [numbers, setNumbers] = useState([]);
   const [totalNumbersCount, setTotalNumbersCount] = useState(0);
@@ -43,6 +46,8 @@ export function CaseDetails({
   const [selectedNumbers, setSelectedNumbers] = useState([]);
   const [trajectoryRecords, setTrajectoryRecords] = useState([]);
   const [focusedNumber, setFocusedNumber] = useState(null);
+  const [activeBPartyFilter, setActiveBPartyFilter] = useState(null);
+  const [panelLayout, setPanelLayout] = useState('3-panel'); // '3-panel' | 'wide-map' | 'wide-bparty'
   const [loading, setLoading] = useState(true);
   const [numbersLoading, setNumbersLoading] = useState(false);
   const hasAutoSelectedRef = React.useRef(false);
@@ -105,26 +110,27 @@ export function CaseDetails({
 
   const selectedNumbersKey = selectedNumbers.join(',');
 
-  // 3. Fetch Chronological Trajectory Points for Selected Target Numbers
+  // 3. Fetch Chronological Trajectory Points for Selected Target Numbers or All Case Numbers
   const fetchTrajectory = useCallback(async () => {
-    if (!caseId || selectedNumbers.length === 0) {
+    if (!caseId) {
       setTrajectoryRecords([]);
       return;
     }
 
     try {
-      const res = await api.getTrajectory(caseId, selectedNumbers);
+      const res = await api.getTrajectory(caseId, selectedNumbers, activeBPartyFilter);
       if (res.success) {
         setTrajectoryRecords(res.records || []);
       }
     } catch (err) {
       console.error('Error loading trajectory:', err);
     }
-  }, [caseId, selectedNumbersKey]);
+  }, [caseId, selectedNumbersKey, activeBPartyFilter]);
 
   useEffect(() => {
     if (caseId) {
       hasAutoSelectedRef.current = false;
+      setSelectedNumbers([]);
       fetchCaseDetails();
     }
   }, [caseId, fetchCaseDetails]);
@@ -138,12 +144,12 @@ export function CaseDetails({
   useEffect(() => {
     let isCancelled = false;
     async function loadTrajectory() {
-      if (!caseId || selectedNumbers.length === 0) {
+      if (!caseId) {
         setTrajectoryRecords([]);
         return;
       }
       try {
-        const res = await api.getTrajectory(caseId, selectedNumbers);
+        const res = await api.getTrajectory(caseId, selectedNumbers, activeBPartyFilter);
         if (res.success && !isCancelled) {
           setTrajectoryRecords(res.records || []);
         }
@@ -153,7 +159,7 @@ export function CaseDetails({
     }
     loadTrajectory();
     return () => { isCancelled = true; };
-  }, [caseId, selectedNumbersKey]);
+  }, [caseId, selectedNumbersKey, activeBPartyFilter]);
 
   // Handle number toggle checkbox on left panel
   const handleToggleNumber = (phone) => {
@@ -239,69 +245,67 @@ export function CaseDetails({
   if (loading || !caseData) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-slate-400">
-        <div className="w-8 h-8 rounded-full border-2 border-police-cyan border-t-transparent animate-spin mb-3"></div>
-        <p className="text-sm font-mono text-police-cyan">Decrypting & Loading High-Scale Case File...</p>
+        <div className="w-8 h-8 rounded-full border-2 border-blue-500 border-t-transparent animate-spin mb-3"></div>
+        <p className="text-sm text-slate-400">Loading case details...</p>
       </div>
     );
   }
 
   return (
     <div className="max-w-[1750px] mx-auto px-3 sm:px-5 lg:px-6 py-4 space-y-4 text-slate-100 flex flex-col h-[calc(100vh-80px)]">
-      
+
       {/* CASE HEADER BAR */}
-      <div className="cyber-card rounded-2xl p-4 border border-police-700/80 shadow-xl flex flex-wrap items-center justify-between gap-3">
-        
+      <div className="bg-slate-900 rounded-xl p-4 border border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
+
         {/* Left: Back button & Case Info */}
         <div className="flex items-center space-x-3.5">
           <button
             onClick={onBack}
-            className="p-2 rounded-xl bg-police-800 hover:bg-police-700 text-slate-300 hover:text-white border border-police-600 transition-colors"
+            className="p-2.5 rounded-lg bg-slate-800 hover:bg-slate-750 text-slate-300 hover:text-white border border-slate-750 transition-colors shadow-sm"
             title="Back to All Cases"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
           </button>
 
           <div>
-            <div className="flex items-center space-x-2">
-              <span className="font-mono text-sm font-black text-police-cyan">
+            <div className="flex items-center space-x-2 flex-wrap gap-y-1">
+              <span className="px-2.5 py-0.5 rounded-md bg-blue-950/80 border border-blue-800/70 text-blue-300 font-bold text-xs">
                 {caseData.caseNumber}
               </span>
-              <span className="text-slate-500">•</span>
-              <h1 className="text-base font-extrabold text-white tracking-wide">
+              <h1 className="text-base font-bold text-white tracking-tight">
                 {caseData.caseName}
               </h1>
 
-              <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
+              <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                 caseData.priority === 'Critical'
-                  ? 'bg-red-950 text-red-400 border border-red-500/50'
+                  ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
                   : caseData.priority === 'High'
-                  ? 'bg-orange-950 text-orange-400 border border-orange-500/50'
-                  : 'bg-blue-950 text-blue-400 border border-blue-500/50'
+                  ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                  : 'bg-blue-500/15 text-blue-300 border border-blue-500/30'
               }`}>
                 {caseData.priority} Priority
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 font-mono mt-1">
-              <span className="flex items-center space-x-1">
-                <User className="w-3 h-3 text-slate-400" />
+            <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-400 mt-1.5">
+              <span className="flex items-center space-x-1 font-medium text-slate-300">
+                <User className="w-3.5 h-3.5 text-blue-400" />
                 <span>IO: {caseData.officerName || 'Lead Officer'}</span>
               </span>
-              <span>•</span>
+              <span className="text-slate-600">•</span>
               <span className="flex items-center space-x-1">
-                <Calendar className="w-3 h-3 text-slate-400" />
-                <span>Date: {caseData.incidentDate || 'N/A'}</span>
+                <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                <span>Date: {caseData.incidentDate || 'Recent'}</span>
               </span>
-              <span>•</span>
-              <span className="text-slate-300">
-                Category: <strong className="text-white">{caseData.category}</strong>
+              <span className="text-slate-600">•</span>
+              <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[11px] font-medium border border-slate-700">
+                {caseData.category}
               </span>
-              <span>•</span>
-              <span className="text-police-cyan font-bold">
+              <span className="text-slate-600">•</span>
+              <span className="px-2 py-0.5 rounded bg-blue-950/70 text-blue-300 border border-blue-800/50 text-[11px] font-semibold">
                 {(caseData.totalRecords || 0).toLocaleString()} CDR Records
               </span>
-              <span>•</span>
-              <span className="text-emerald-400 font-bold">
+              <span className="px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-800/50 text-[11px] font-semibold">
                 {(caseData.uniqueNumbersCount || totalNumbersCount).toLocaleString()} Targets
               </span>
             </div>
@@ -310,41 +314,69 @@ export function CaseDetails({
 
         {/* Right: Status Selector & Action Tabs */}
         <div className="flex flex-wrap items-center gap-2">
-          
+
           {/* Status Dropdown */}
           <select
             value={caseData.status}
             onChange={(e) => handleStatusChange(e.target.value)}
-            className="px-3 py-1.5 text-xs font-bold rounded-xl bg-police-950 border border-police-700 text-slate-100 focus:outline-none focus:border-police-cyan font-mono"
+            className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-950 border border-slate-700 text-slate-100 focus:outline-none focus:border-blue-500 cursor-pointer shadow-sm"
           >
-            <option value="Under Investigation">⏳ Under Investigation</option>
-            <option value="Suspect Identified">🚨 Suspect Identified</option>
-            <option value="Solved">✅ Solved</option>
-            <option value="Closed">📁 Closed File</option>
+            <option value="Under Investigation">Under Investigation</option>
+            <option value="Suspect Identified">Suspect Identified</option>
+            <option value="Solved">Solved</option>
+            <option value="Closed">Closed File</option>
           </select>
 
-          {/* View Toggle Tabs */}
-          <div className="flex items-center rounded-xl bg-police-950 p-1 border border-police-700 text-xs">
+          {/* Layout & View Toggle Tabs */}
+          <div className="flex items-center flex-wrap rounded-lg bg-slate-950 p-1 border border-slate-800 text-xs gap-1">
             <button
               onClick={() => setActiveTab('split')}
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-bold transition-all ${
-                activeTab === 'split'
-                  ? 'bg-police-cyan text-police-950 shadow-glow-cyan'
+              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md font-semibold transition-all ${activeTab === 'split'
+                  ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-300 hover:text-white'
-              }`}
+                }`}
             >
-              <MapPin className="w-3.5 h-3.5" />
-              <span>Split Map View</span>
+              <Columns3 className="w-3.5 h-3.5" />
+              <span>3-Way Workspace</span>
             </button>
+
+            {activeTab === 'split' && (
+              <div className="hidden xl:flex items-center space-x-1 px-1.5 py-0.5 bg-slate-900 rounded-md border border-slate-800 text-[11px]">
+                <span className="text-slate-400 text-[10px]">Layout:</span>
+                <button
+                  onClick={() => setPanelLayout('3-panel')}
+                  className={`px-2 py-0.5 rounded font-medium transition-colors ${panelLayout === '3-panel' ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  title="Balanced 3-panel layout"
+                >
+                  Balanced
+                </button>
+                <button
+                  onClick={() => setPanelLayout('wide-map')}
+                  className={`px-2 py-0.5 rounded font-medium transition-colors ${panelLayout === 'wide-map' ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  title="Expand Center Map"
+                >
+                  Wide Map
+                </button>
+                <button
+                  onClick={() => setPanelLayout('wide-bparty')}
+                  className={`px-2 py-0.5 rounded font-medium transition-colors ${panelLayout === 'wide-bparty' ? 'bg-slate-700 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  title="Expand Right B-Party Panel"
+                >
+                  Wide Party-B
+                </button>
+              </div>
+            )}
 
             {!isAdmin && (
               <button
                 onClick={() => setActiveTab('uploader')}
-                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg font-bold transition-all ${
-                  activeTab === 'uploader'
-                    ? 'bg-police-cyan text-police-950 shadow-glow-cyan'
+                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-md font-medium transition-colors ${activeTab === 'uploader'
+                    ? 'bg-blue-600 text-white shadow-sm'
                     : 'text-slate-300 hover:text-white'
-                }`}
+                  }`}
               >
                 <UploadCloud className="w-3.5 h-3.5" />
                 <span>Upload CDR</span>
@@ -356,7 +388,7 @@ export function CaseDetails({
                 setCallLogsTargetNumber(null);
                 setIsCallLogsModalOpen(true);
               }}
-              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-semibold transition-all"
+              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-md text-slate-300 hover:text-white font-medium transition-colors"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
               <span>All Logs ({(caseData.totalRecords || 0).toLocaleString()})</span>
@@ -365,7 +397,7 @@ export function CaseDetails({
             {!isAdmin && caseData.totalRecords > 0 && (
               <button
                 onClick={handleClearCDRData}
-                className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-red-950/80 hover:bg-red-900 text-red-400 hover:text-red-300 border border-red-500/40 text-xs font-bold transition-all"
+                className="flex items-center space-x-1.5 px-3 py-1.5 rounded-md bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-medium transition-colors"
                 title="Delete only CDR call logs (Case file will remain safe)"
               >
                 <span>Clear CDR</span>
@@ -387,11 +419,16 @@ export function CaseDetails({
           />
         </div>
       ) : (
-        /* MAIN SPLIT-SCREEN LAYOUT: LEFT = NUMBER LIST, RIGHT = INTERACTIVE MAP */
-        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 min-h-0 overflow-hidden">
-          
-          {/* LEFT SIDE PANEL: TARGET NUMBERS LIST */}
-          <div className="lg:col-span-4 h-full overflow-hidden flex flex-col">
+        /* MAIN 3-PANEL WORKSPACE: LEFT = A-PARTY, CENTER = INTERACTIVE MAP, RIGHT = B-PARTY DETAILS */
+        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-0 overflow-hidden">
+
+          {/* LEFT SIDE PANEL: TARGET NUMBERS LIST (A-PARTY) */}
+          <div className={`h-full overflow-hidden flex flex-col transition-all ${panelLayout === 'wide-map'
+              ? 'lg:col-span-3 xl:col-span-2'
+              : panelLayout === 'wide-bparty'
+                ? 'lg:col-span-3 xl:col-span-2'
+                : 'lg:col-span-3 xl:col-span-3'
+            }`}>
             <NumberList
               numbers={numbers}
               totalNumbersCount={totalNumbersCount}
@@ -416,13 +453,44 @@ export function CaseDetails({
             />
           </div>
 
-          {/* RIGHT SIDE PANEL: INTERACTIVE CANVAS MAP & TRAJECTORY */}
-          <div className="lg:col-span-8 h-full min-h-[450px] relative overflow-hidden rounded-xl">
+          {/* CENTER PANEL: INTERACTIVE CANVAS MAP & TRAJECTORY */}
+          <div className={`h-full min-h-[450px] relative overflow-hidden rounded-xl transition-all ${panelLayout === 'wide-map'
+              ? 'lg:col-span-6 xl:col-span-8'
+              : panelLayout === 'wide-bparty'
+                ? 'lg:col-span-5 xl:col-span-5'
+                : 'lg:col-span-6 xl:col-span-6'
+            }`}>
             <CDRMap
               records={trajectoryRecords}
               numbers={numbers}
               selectedNumbers={selectedNumbers}
               focusedNumber={focusedNumber}
+              suspects={suspects}
+              bPartyFilter={activeBPartyFilter}
+              onClearBPartyFilter={() => setActiveBPartyFilter(null)}
+            />
+          </div>
+
+          {/* RIGHT SIDE PANEL: B-PARTY DETAILS & CONTACT PROFILER */}
+          <div className={`h-full overflow-hidden flex flex-col transition-all ${panelLayout === 'wide-map'
+              ? 'lg:col-span-3 xl:col-span-2'
+              : panelLayout === 'wide-bparty'
+                ? 'lg:col-span-4 xl:col-span-5'
+                : 'lg:col-span-3 xl:col-span-3'
+            }`}>
+            <BPartyPanel
+              caseId={caseId}
+              selectedNumbers={selectedNumbers}
+              activeBPartyFilter={activeBPartyFilter}
+              onSelectBPartyForMap={(phone) => setActiveBPartyFilter(phone)}
+              onViewCallLogs={(phone) => {
+                setCallLogsTargetNumber(phone);
+                setIsCallLogsModalOpen(true);
+              }}
+              onMarkSuspect={(phone) => {
+                setSuspectTargetNumber(phone);
+                setIsSuspectModalOpen(true);
+              }}
               suspects={suspects}
             />
           </div>

@@ -1,17 +1,17 @@
-// Curated distinct vibrant neon & tactical colors for multi-number tracking
+// Clean distinct colors for multi-target tracking on maps and lists
 export const TARGET_COLORS = [
-  { hex: '#3B82F6', name: 'Electric Blue', bg: 'bg-blue-500', text: 'text-blue-400', border: 'border-blue-500', rgb: '59, 130, 246' },
-  { hex: '#10B981', name: 'Emerald Green', bg: 'bg-emerald-500', text: 'text-emerald-400', border: 'border-emerald-500', rgb: '16, 185, 129' },
-  { hex: '#EF4444', name: 'Crimson Red', bg: 'bg-red-500', text: 'text-red-400', border: 'border-red-500', rgb: '239, 68, 68' },
-  { hex: '#F59E0B', name: 'Amber Orange', bg: 'bg-amber-500', text: 'text-amber-400', border: 'border-amber-500', rgb: '245, 158, 11' },
-  { hex: '#8B5CF6', name: 'Neon Purple', bg: 'bg-purple-500', text: 'text-purple-400', border: 'border-purple-500', rgb: '139, 92, 246' },
-  { hex: '#EC4899', name: 'Hot Pink', bg: 'bg-pink-500', text: 'text-pink-400', border: 'border-pink-500', rgb: '236, 72, 153' },
-  { hex: '#06B6D4', name: 'Cyber Cyan', bg: 'bg-cyan-500', text: 'text-cyan-400', border: 'border-cyan-500', rgb: '6, 182, 212' },
-  { hex: '#84CC16', name: 'Lime Volt', bg: 'bg-lime-500', text: 'text-lime-400', border: 'border-lime-500', rgb: '132, 204, 22' },
-  { hex: '#F97316', name: 'Deep Orange', bg: 'bg-orange-500', text: 'text-orange-400', border: 'border-orange-500', rgb: '249, 115, 22' },
-  { hex: '#6366F1', name: 'Indigo Pulse', bg: 'bg-indigo-500', text: 'text-indigo-400', border: 'border-indigo-500', rgb: '99, 102, 241' },
-  { hex: '#14B8A6', name: 'Teal Flare', bg: 'bg-teal-500', text: 'text-teal-400', border: 'border-teal-500', rgb: '20, 184, 166' },
-  { hex: '#E11D48', name: 'Rose Red', bg: 'bg-rose-600', text: 'text-rose-400', border: 'border-rose-600', rgb: '225, 29, 72' },
+  { hex: '#2563EB', name: 'Blue', bg: 'bg-blue-600', text: 'text-blue-400', border: 'border-blue-500', rgb: '37, 99, 235' },
+  { hex: '#059669', name: 'Emerald', bg: 'bg-emerald-600', text: 'text-emerald-400', border: 'border-emerald-500', rgb: '5, 150, 105' },
+  { hex: '#DC2626', name: 'Crimson', bg: 'bg-red-600', text: 'text-red-400', border: 'border-red-500', rgb: '220, 38, 38' },
+  { hex: '#D97706', name: 'Amber', bg: 'bg-amber-600', text: 'text-amber-400', border: 'border-amber-500', rgb: '217, 119, 6' },
+  { hex: '#7C3AED', name: 'Violet', bg: 'bg-purple-600', text: 'text-purple-400', border: 'border-purple-500', rgb: '124, 58, 237' },
+  { hex: '#DB2777', name: 'Pink', bg: 'bg-pink-600', text: 'text-pink-400', border: 'border-pink-500', rgb: '219, 39, 119' },
+  { hex: '#0891B2', name: 'Cyan', bg: 'bg-cyan-600', text: 'text-cyan-400', border: 'border-cyan-500', rgb: '8, 145, 178' },
+  { hex: '#65A30D', name: 'Lime', bg: 'bg-lime-600', text: 'text-lime-400', border: 'border-lime-500', rgb: '101, 163, 13' },
+  { hex: '#EA580C', name: 'Orange', bg: 'bg-orange-600', text: 'text-orange-400', border: 'border-orange-500', rgb: '234, 88, 12' },
+  { hex: '#4F46E5', name: 'Indigo', bg: 'bg-indigo-600', text: 'text-indigo-400', border: 'border-indigo-500', rgb: '79, 70, 229' },
+  { hex: '#0D9488', name: 'Teal', bg: 'bg-teal-600', text: 'text-teal-400', border: 'border-teal-500', rgb: '13, 148, 136' },
+  { hex: '#E11D48', name: 'Rose', bg: 'bg-rose-600', text: 'text-rose-400', border: 'border-rose-500', rgb: '225, 29, 72' },
 ];
 
 export function getColorForIndex(index) {
